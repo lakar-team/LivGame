@@ -9,6 +9,7 @@ import MuteButton from "./components/MuteButton";
 
 export default function App() {
   const phase = useGameStore((s) => s.phase);
+  const adventureId = useGameStore((s) => s.currentAdventure.id);
 
   // Browsers block audio until a user gesture; start it on the first one.
   useEffect(() => {
@@ -30,7 +31,8 @@ export default function App() {
     ) : phase === "intro" ? (
       <IntroSequence />
     ) : phase === "adventure" ? (
-      <AdventureScene />
+      // key by adventure id so each new adventure mounts with fresh state
+      <AdventureScene key={adventureId} />
     ) : (
       <HubScene />
     );

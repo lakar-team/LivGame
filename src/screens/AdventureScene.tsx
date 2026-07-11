@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Group, Mesh, Vector3 } from "three";
+import { DoubleSide, Group, Mesh, Vector3 } from "three";
 import ControlledPlayer, { WASD, ARROWS } from "../components/ControlledPlayer";
 import { useGameStore } from "../state/gameStore";
 import { audio } from "../audio/AudioEngine";
 import type { AdventureConfig } from "../adventures";
 
-// Config-driven co-op adventure arena. One engine, five (or more) adventures:
-// theme, objective count, timer and hazard mechanic all come from the picked
-// AdventureConfig. Both players collect everything before the clock runs out
-// while dodging the adventure's hazard.
+// Config-driven co-op adventure arena. The `objective` decides the game:
+//  - collect: grab every item before the timer
+//  - survive: last out the timer with hearts to spare (getting hit costs one)
+//  - charge:  both players hold the two beacons together to fill the crystal
+// The `hazard` (spinner / orbiters / roamers) is shared across all objectives.
 
 const ARENA = 11.5;
 const PLAYER_BOUND = 10.5;
+const PADS: [number, number][] = [
+  [-4.6, 0],
+  [4.6, 0],
+];
 
 type Status = "playing" | "won" | "lost";
 
@@ -28,6 +33,7 @@ const angDiff = (a: number, b: number) => {
   return Math.abs(d);
 };
 
+// Returns true when a fresh hit lands (player wasn't already stunned).
 function applyHit(
   pRef: MutableRefObject<Vector3>,
   stunRef: MutableRefObject<number>,
@@ -35,14 +41,15 @@ function applyHit(
   fromX: number,
   fromZ: number,
   now: number,
-): void {
-  if (now < stunRef.current) return;
+): boolean {
+  if (now < stunRef.current) return false;
   const dx = pRef.current.x - fromX;
   const dz = pRef.current.z - fromZ;
   const d = Math.hypot(dx, dz) || 1;
   impRef.current.set((dx / d) * 0.95, 0, (dz / d) * 0.95);
   stunRef.current = now + 1.3;
   audio.bonk();
+  return true;
 }
 
 function MidpointCamera({
@@ -146,9 +153,10 @@ interface HazardProps {
   stunRefs: MutableRefObject<number>[];
   impulseRefs: MutableRefObject<Vector3>[];
   active: boolean;
+  onHit?: (playerIndex: number) => void;
 }
 
-function Spinners({ config, playerRefs, stunRefs, impulseRefs, active }: HazardProps) {
+function Spinners({ config, playerRefs, stunRefs, impulseRefs, active, onHit }: HazardProps) {
   const h = config.hazard as Extract<AdventureConfig["hazard"], { type: "spinner" }>;
   const grp = useRef<Group>(null);
   const step = (Math.PI * 2) / h.count;
@@ -165,7 +173,8 @@ function Spinners({ config, playerRefs, stunRefs, impulseRefs, active }: HazardP
         if (r < 0.9 || r > h.length + 0.4) return;
         const pa = Math.atan2(p.z, p.x);
         const hw = Math.max(0.07, 0.4 / r);
-        if (angDiff(pa, barAngle) < hw) applyHit(pRef, stunRefs[i], impulseRefs[i], 0, 0, t);
+        if (angDiff(pa, barAngle) < hw && applyHit(pRef, stunRefs[i], impulseRefs[i], 0, 0, t))
+          onHit?.(i);
       });
     }
   });
@@ -191,7 +200,7 @@ function Spinners({ config, playerRefs, stunRefs, impulseRefs, active }: HazardP
   );
 }
 
-function Orbiters({ config, playerRefs, stunRefs, impulseRefs, active }: HazardProps) {
+function Orbiters({ config, playerRefs, stunRefs, impulseRefs, active, onHit }: HazardProps) {
   const h = config.hazard as Extract<AdventureConfig["hazard"], { type: "orbiters" }>;
   const refs = useRef<Mesh[]>([]);
   const step = (Math.PI * 2) / h.count;
@@ -206,8 +215,11 @@ function Orbiters({ config, playerRefs, stunRefs, impulseRefs, active }: HazardP
       if (!active) continue;
       playerRefs.forEach((pRef, i) => {
         const p = pRef.current;
-        if (Math.hypot(p.x - x, p.z - z) < h.size + 0.5)
-          applyHit(pRef, stunRefs[i], impulseRefs[i], x, z, t);
+        if (
+          Math.hypot(p.x - x, p.z - z) < h.size + 0.5 &&
+          applyHit(pRef, stunRefs[i], impulseRefs[i], x, z, t)
+        )
+          onHit?.(i);
       });
     }
   });
@@ -233,7 +245,7 @@ function Orbiters({ config, playerRefs, stunRefs, impulseRefs, active }: HazardP
   );
 }
 
-function Roamers({ config, playerRefs, stunRefs, impulseRefs, active }: HazardProps) {
+function Roamers({ config, playerRefs, stunRefs, impulseRefs, active, onHit }: HazardProps) {
   const h = config.hazard as Extract<AdventureConfig["hazard"], { type: "roamers" }>;
   const refs = useRef<Mesh[]>([]);
   const balls = useRef(
@@ -270,8 +282,11 @@ function Roamers({ config, playerRefs, stunRefs, impulseRefs, active }: HazardPr
       if (!active) return;
       playerRefs.forEach((pRef, i) => {
         const p = pRef.current;
-        if (Math.hypot(p.x - o.x, p.z - o.z) < h.size + 0.5)
-          applyHit(pRef, stunRefs[i], impulseRefs[i], o.x, o.z, t);
+        if (
+          Math.hypot(p.x - o.x, p.z - o.z) < h.size + 0.5 &&
+          applyHit(pRef, stunRefs[i], impulseRefs[i], o.x, o.z, t)
+        )
+          onHit?.(i);
       });
     });
   });
@@ -302,6 +317,95 @@ function Hazard(props: HazardProps) {
   if (type === "spinner") return <Spinners {...props} />;
   if (type === "orbiters") return <Orbiters {...props} />;
   return <Roamers {...props} />;
+}
+
+// Charge objective: both beacons must be occupied for the crystal to fill.
+function Charger({
+  config,
+  playerRefs,
+  active,
+  onProgress,
+  onComplete,
+}: {
+  config: AdventureConfig;
+  playerRefs: MutableRefObject<Vector3>[];
+  active: boolean;
+  onProgress: (pct: number) => void;
+  onComplete: () => void;
+}) {
+  const charge = useRef(0);
+  const lastInt = useRef(0);
+  const done = useRef(false);
+  const fillGroup = useRef<Group>(null);
+  const glows = useRef<Mesh[]>([]);
+  const rate = 100 / (config.chargeSeconds ?? 8);
+
+  useFrame((_, dt) => {
+    let all = true;
+    PADS.forEach((pad, k) => {
+      const occ = playerRefs.some(
+        (p) => Math.hypot(p.current.x - pad[0], p.current.z - pad[1]) < 1.25,
+      );
+      const g = glows.current[k];
+      if (g) g.visible = occ;
+      if (!occ) all = false;
+    });
+    if (active && all) charge.current = Math.min(100, charge.current + rate * dt);
+    const pct = Math.floor(charge.current);
+    if (pct !== lastInt.current) {
+      lastInt.current = pct;
+      onProgress(pct);
+    }
+    if (fillGroup.current) fillGroup.current.scale.y = Math.max(0.001, charge.current / 100);
+    if (active && charge.current >= 100 && !done.current) {
+      done.current = true;
+      audio.pickup();
+      onComplete();
+    }
+  });
+
+  return (
+    <group>
+      {PADS.map((pad, k) => (
+        <group key={k} position={[pad[0], 0, pad[1]]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <ringGeometry args={[0.9, 1.25, 24]} />
+            <meshStandardMaterial color={config.hazardAccent} />
+          </mesh>
+          <mesh
+            ref={(el) => {
+              if (el) glows.current[k] = el;
+            }}
+            position={[0, 0.2, 0]}
+          >
+            <cylinderGeometry args={[0.9, 0.9, 0.4, 24]} />
+            <meshStandardMaterial
+              color={config.postA}
+              emissive={config.postA}
+              emissiveIntensity={0.9}
+              transparent
+              opacity={0.45}
+            />
+          </mesh>
+        </group>
+      ))}
+      {/* central crystal: translucent tube + rising fill */}
+      <mesh position={[0, 1.1, 0]}>
+        <cylinderGeometry args={[0.52, 0.52, 2.2, 16, 1, true]} />
+        <meshStandardMaterial color="#ffffff" transparent opacity={0.18} side={DoubleSide} />
+      </mesh>
+      <group ref={fillGroup}>
+        <mesh position={[0, 1.1, 0]}>
+          <cylinderGeometry args={[0.48, 0.48, 2.2, 16]} />
+          <meshStandardMaterial
+            color={config.postB}
+            emissive={config.postB}
+            emissiveIntensity={0.6}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
 }
 
 function GameClock({
@@ -349,28 +453,44 @@ export default function AdventureScene() {
   const impB = useRef(new Vector3());
 
   const items = useMemo<Item[]>(() => {
-    return Array.from({ length: config.count }, (_, i) => {
+    if (config.objective !== "collect") return [];
+    const total = config.count ?? 0;
+    return Array.from({ length: total }, (_, i) => {
       const angle = i * 2.399963; // golden angle → even spread
       const radius = 2.6 + (i % 5) * 1.65;
       return {
         x: Math.cos(angle) * radius,
         z: Math.sin(angle) * radius,
-        color: config.collectibleColors[i % config.collectibleColors.length],
+        color: (config.collectibleColors ?? ["#ffffff"])[
+          i % (config.collectibleColors?.length ?? 1)
+        ],
       };
     });
   }, [config]);
 
-  const [collected, setCollected] = useState<boolean[]>(() => Array(config.count).fill(false));
+  const [collected, setCollected] = useState<boolean[]>(() =>
+    Array(config.count ?? 0).fill(false),
+  );
   const [timeLeft, setTimeLeft] = useState(config.timeLimit);
+  const [hearts, setHearts] = useState(config.hearts ?? 0);
+  const [chargePct, setChargePct] = useState(0);
   const [status, setStatus] = useState<Status>("playing");
+  const heartsRef = useRef(config.hearts ?? 0);
   const soundPlayed = useRef(false);
 
-  const count = collected.filter(Boolean).length;
+  const collectedCount = collected.filter(Boolean).length;
 
+  // collect win
   useEffect(() => {
-    if (count === config.count && status === "playing") setStatus("won");
-  }, [count, status, config.count]);
+    if (
+      config.objective === "collect" &&
+      status === "playing" &&
+      collectedCount === (config.count ?? 0)
+    )
+      setStatus("won");
+  }, [collectedCount, status, config]);
 
+  // win/lose stingers
   useEffect(() => {
     if (status === "playing" || soundPlayed.current) return;
     soundPlayed.current = true;
@@ -386,6 +506,20 @@ export default function AdventureScene() {
     });
   }
 
+  function handleHit() {
+    if (config.objective !== "survive") return;
+    heartsRef.current -= 1;
+    setHearts(Math.max(0, heartsRef.current));
+    if (heartsRef.current <= 0) setStatus((s) => (s === "playing" ? "lost" : s));
+  }
+
+  function handleTimeout() {
+    // survive: reaching 0 is a WIN; everything else is a loss.
+    setStatus((s) =>
+      s !== "playing" ? s : config.objective === "survive" ? "won" : "lost",
+    );
+  }
+
   const playing = status === "playing";
 
   return (
@@ -398,20 +532,34 @@ export default function AdventureScene() {
         <pointLight position={[0, 10, 0]} intensity={24} distance={34} color="#ffd9ec" />
 
         <Arena config={config} />
-        <Collectibles
-          items={items}
-          collected={collected}
-          emissive={config.collectibleEmissive}
-          aRef={posA}
-          bRef={posB}
-          onCollect={handleCollect}
-        />
+
+        {config.objective === "collect" && (
+          <Collectibles
+            items={items}
+            collected={collected}
+            emissive={config.collectibleEmissive ?? "#ffffff"}
+            aRef={posA}
+            bRef={posB}
+            onCollect={handleCollect}
+          />
+        )}
+        {config.objective === "charge" && (
+          <Charger
+            config={config}
+            playerRefs={[posA, posB]}
+            active={playing}
+            onProgress={setChargePct}
+            onComplete={() => setStatus((s) => (s === "playing" ? "won" : s))}
+          />
+        )}
+
         <Hazard
           config={config}
           playerRefs={[posA, posB]}
           stunRefs={[stunA, stunB]}
           impulseRefs={[impA, impB]}
           active={playing}
+          onHit={handleHit}
         />
 
         <ControlledPlayer
@@ -440,7 +588,7 @@ export default function AdventureScene() {
           limit={config.timeLimit}
           running={playing}
           onSecond={setTimeLeft}
-          onTimeout={() => setStatus((s) => (s === "playing" ? "lost" : s))}
+          onTimeout={handleTimeout}
         />
       </Canvas>
 
@@ -466,9 +614,15 @@ export default function AdventureScene() {
       >
         <div style={{ fontSize: 13, opacity: 0.8 }}>{config.title}</div>
         <div style={{ display: "flex", gap: 16, fontSize: 16, fontWeight: 600 }}>
-          <span>
-            {config.emoji} {count}/{config.count}
-          </span>
+          {config.objective === "collect" && (
+            <span>
+              {config.emoji} {collectedCount}/{config.count}
+            </span>
+          )}
+          {config.objective === "survive" && (
+            <span>{hearts > 0 ? "❤️".repeat(hearts) : "💀"}</span>
+          )}
+          {config.objective === "charge" && <span>⚡ {chargePct}%</span>}
           <span style={{ color: timeLeft <= 10 ? "#ff5a5f" : "white" }}>
             ⏱ 0:{String(timeLeft).padStart(2, "0")}
           </span>
@@ -493,7 +647,12 @@ export default function AdventureScene() {
             whiteSpace: "nowrap",
           }}
         >
-          Collect every {config.collectibleName.replace(/s$/, "")} before time runs out — dodge the hazard!
+          {config.objective === "collect" &&
+            `Collect every ${(config.collectibleName ?? "item").replace(/s$/, "")} before time runs out — dodge the hazard!`}
+          {config.objective === "survive" &&
+            "Survive until the whistle — don't lose all your hearts!"}
+          {config.objective === "charge" &&
+            "Both players: stand on the beacons together to charge the crystal!"}
         </div>
       )}
 
@@ -521,12 +680,12 @@ export default function AdventureScene() {
             }}
           >
             <div style={{ fontSize: 30, fontWeight: 700, marginBottom: 10 }}>
-              {status === "won" ? "SPLENDID! 🎪" : "TIME'S UP!"}
+              {status === "won" ? "SPLENDID! 🎪" : "OH DEAR..."}
             </div>
             <div style={{ fontSize: 16, lineHeight: 1.5, marginBottom: 22, opacity: 0.9 }}>
               {status === "won"
-                ? `Every ${config.collectibleName.replace(/s$/, "")} collected! Caine is beside himself with theatrical joy. Back to the tent for your bow!`
-                : `The ${config.collectibleName} bested you this time. Caine snaps his fingers and the tent reassembles around you...`}
+                ? "Bravo! Caine is beside himself with theatrical joy. Back to the tent for your bow!"
+                : "Not this time. Caine snaps his fingers and the tent reassembles around you..."}
             </div>
             <button
               onClick={() => {

@@ -7,8 +7,25 @@ import CircusTent from "../components/CircusTent";
 import Caine from "../components/Caine";
 import ControlledPlayer, { WASD, ARROWS } from "../components/ControlledPlayer";
 import { IdleNPC, Ragatha, Jax, Gangle, Zooble, Kinger, Bubble } from "../components/CastNPCs";
+import PlayerModel from "../components/PlayerModel";
 import { useGameStore } from "../state/gameStore";
+import type { CharacterAppearance } from "../state/gameStore";
 import { audio } from "../audio/AudioEngine";
+
+// Pomni appears once the players have won 5 adventures. She's a jester like
+// them — a fellow human arrival who's forgotten her real name.
+const POMNI_APPEARANCE: CharacterAppearance = {
+  name: "Pomni",
+  headColor: "#f2ede4",
+  primaryColor: "#e0454f",
+  accentColor: "#3a6bd8",
+  hair: "bald",
+  hairColor: "#000000",
+  hat: "jester",
+  outfit: "jester",
+  face: "anxious",
+};
+const POMNI_UNLOCK = 5;
 
 const BOUND = 8.6;
 const CAM_OFFSET = new Vector3(0, 17, 14);
@@ -89,6 +106,19 @@ const NPCS: NpcDef[] = [
     ],
   },
 ];
+
+const POMNI: NpcDef = {
+  id: "pomni",
+  name: "Pomni",
+  pos: [1.5, 0, 6.5],
+  labelHeight: 2.6,
+  node: <PlayerModel appearance={POMNI_APPEARANCE} />,
+  lines: [
+    "I... I can't even remember my real name. Caine just started calling me 'Pomni', so... I suppose that's me now.",
+    "You two still remember your names, don't you? Hold onto them. Tightly.",
+    "Pomni. It isn't really mine. But it's what I've got left, so — hello.",
+  ],
+};
 
 function MidpointCamera({
   aRef,
@@ -188,29 +218,35 @@ export default function HubScene() {
   const nearRef = useRef<string | null>(null);
   const talkingRef = useRef<string | null>(null);
 
+  const pomniHere = adventuresWon >= POMNI_UNLOCK;
+  const npcs = useMemo(() => (pomniHere ? [...NPCS, POMNI] : NPCS), [pomniHere]);
+
   const targets = useMemo(
     () => [
       { id: "caine", pos: new Vector3(...CAINE_POS) },
-      ...NPCS.map((n) => ({ id: n.id, pos: new Vector3(...n.pos) })),
+      ...npcs.map((n) => ({ id: n.id, pos: new Vector3(...n.pos) })),
     ],
-    [],
+    [npcs],
   );
 
   const nearName =
-    nearId === "caine" ? "Caine" : NPCS.find((n) => n.id === nearId)?.name ?? "";
-  const talkingNpc = NPCS.find((n) => n.id === talkingId) ?? null;
+    nearId === "caine" ? "Caine" : npcs.find((n) => n.id === nearId)?.name ?? "";
+  const talkingNpc = npcs.find((n) => n.id === talkingId) ?? null;
 
   useEffect(() => {
     if (!lastAdventureResult) return;
+    const justMetPomni = lastAdventureResult === "won" && adventuresWon === POMNI_UNLOCK;
     setBanner(
-      lastAdventureResult === "won"
-        ? "CAINE: A splendid show! The crowd goes mild!"
-        : "CAINE: Back so soon? No matter — there's always another!",
+      justMetPomni
+        ? "CAINE: Five shows down! Oh — a new face lingers by the entrance. Do introduce yourselves!"
+        : lastAdventureResult === "won"
+          ? "CAINE: A splendid show! The crowd goes mild!"
+          : "CAINE: Back so soon? No matter — there's always another!",
     );
     clearAdventureResult();
-    const id = window.setTimeout(() => setBanner(null), 7000);
+    const id = window.setTimeout(() => setBanner(null), 8000);
     return () => window.clearTimeout(id);
-  }, [lastAdventureResult, clearAdventureResult]);
+  }, [lastAdventureResult, clearAdventureResult, adventuresWon]);
 
   function closeDialogue() {
     talkingRef.current = null;
@@ -235,7 +271,7 @@ export default function HubScene() {
         if (id === "caine") {
           rollAdventure();
         } else {
-          const npc = NPCS.find((n) => n.id === id);
+          const npc = npcs.find((n) => n.id === id);
           if (npc) setNpcLine(npc.lines[Math.floor(Math.random() * npc.lines.length)]);
         }
       } else if (key === "escape" && talkingRef.current) {
@@ -245,7 +281,7 @@ export default function HubScene() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rollAdventure]);
+  }, [rollAdventure, npcs]);
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
@@ -279,7 +315,7 @@ export default function HubScene() {
         </group>
         <Bubble position={[6.4, 1.6, -0.6]} />
 
-        {NPCS.map((n) => (
+        {npcs.map((n) => (
           <IdleNPC
             key={n.id}
             position={n.pos}
