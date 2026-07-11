@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { AdventureConfig } from "../adventures";
 import { ADVENTURES, randomAdventure } from "../adventures";
 
-export type GamePhase = "creation" | "intro" | "hub" | "adventure";
+export type GamePhase = "creation" | "gallery" | "intro" | "hub" | "adventure";
 
 export type HatId = "none" | "jester" | "tophat" | "crown" | "bow";
 export type OutfitId = "jester" | "suit" | "dress" | "overalls";

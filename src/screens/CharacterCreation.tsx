@@ -195,7 +195,28 @@ export default function CharacterCreation() {
           flexDirection: "column",
         }}
       >
-        <h1 style={{ fontSize: 26, marginBottom: 2 }}>Livgame</h1>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+          <h1 style={{ fontSize: 26, marginBottom: 2 }}>Livgame</h1>
+          <button
+            onClick={() => {
+              audio.click();
+              setPhase("gallery");
+            }}
+            title="Preview every character model before playing"
+            style={{
+              padding: "7px 12px",
+              fontSize: 12,
+              borderRadius: 8,
+              border: "1px solid #ffffff33",
+              background: "#ffffff14",
+              color: "white",
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            🎭 Cast Gallery
+          </button>
+        </div>
         <p style={{ opacity: 0.7, marginBottom: 18, fontSize: 13 }}>
           Create both performers — one keyboard, two players
         </p>

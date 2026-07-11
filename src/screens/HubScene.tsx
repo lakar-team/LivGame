@@ -9,23 +9,8 @@ import ControlledPlayer, { WASD, ARROWS } from "../components/ControlledPlayer";
 import { IdleNPC, Ragatha, Jax, Gangle, Zooble, Kinger, Bubble } from "../components/CastNPCs";
 import PlayerModel from "../components/PlayerModel";
 import { useGameStore } from "../state/gameStore";
-import type { CharacterAppearance } from "../state/gameStore";
 import { audio } from "../audio/AudioEngine";
-
-// Pomni appears once the players have won 5 adventures. She's a jester like
-// them — a fellow human arrival who's forgotten her real name.
-const POMNI_APPEARANCE: CharacterAppearance = {
-  name: "Pomni",
-  headColor: "#f2ede4",
-  primaryColor: "#e0454f",
-  accentColor: "#3a6bd8",
-  hair: "bald",
-  hairColor: "#000000",
-  hat: "jester",
-  outfit: "jester",
-  face: "anxious",
-};
-const POMNI_UNLOCK = 5;
+import { POMNI_APPEARANCE, POMNI_UNLOCK } from "../npcData";
 
 const BOUND = 8.6;
 const CAM_OFFSET = new Vector3(0, 17, 14);

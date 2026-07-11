@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useGameStore } from "./state/gameStore";
 import { audio } from "./audio/AudioEngine";
 import CharacterCreation from "./screens/CharacterCreation";
+import CastGallery from "./screens/CastGallery";
 import IntroSequence from "./screens/IntroSequence";
 import HubScene from "./screens/HubScene";
 import AdventureScene from "./screens/AdventureScene";
@@ -28,6 +29,8 @@ export default function App() {
   const screen =
     phase === "creation" ? (
       <CharacterCreation />
+    ) : phase === "gallery" ? (
+      <CastGallery />
     ) : phase === "intro" ? (
       <IntroSequence />
     ) : phase === "adventure" ? (
