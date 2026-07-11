@@ -403,7 +403,36 @@ export function Kinger() {
   );
 }
 
-// ---- Bubble: Caine's translucent sidekick ------------------------------------
+// ---- Bubble: Caine's translucent, spiky-toothed sidekick ---------------------
+const BUBBLE_UPPER = [-0.15, -0.09, -0.03, 0.03, 0.09, 0.15];
+const BUBBLE_LOWER = [-0.11, -0.037, 0.037, 0.11];
+
+function BubbleMouth() {
+  return (
+    <group position={[0, -0.05, 0.2]}>
+      {/* dark mouth interior */}
+      <mesh scale={[1, 0.72, 0.35]}>
+        <sphereGeometry args={[0.19, 16, 16]} />
+        <meshStandardMaterial color="#2a0d12" />
+      </mesh>
+      {/* upper spiky teeth, pointing down into the mouth */}
+      {BUBBLE_UPPER.map((x, i) => (
+        <mesh key={`u${i}`} position={[x, 0.08, 0.08]} rotation={[Math.PI, 0, 0]}>
+          <coneGeometry args={[0.027, 0.1, 5]} />
+          <meshStandardMaterial color="#f7f3e8" />
+        </mesh>
+      ))}
+      {/* lower spiky teeth, pointing up */}
+      {BUBBLE_LOWER.map((x, i) => (
+        <mesh key={`l${i}`} position={[x, -0.09, 0.08]}>
+          <coneGeometry args={[0.024, 0.08, 5]} />
+          <meshStandardMaterial color="#f7f3e8" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function Bubble({ position = [0, 1.5, 0] as [number, number, number] }) {
   const ref = useRef<Group>(null);
   useFrame((state) => {
@@ -413,21 +442,36 @@ export function Bubble({ position = [0, 1.5, 0] as [number, number, number] }) {
   });
   return (
     <group ref={ref} position={position}>
+      {/* eyes + teeth first so they read as being *inside* the glassy shell */}
+      <mesh position={[-0.1, 0.08, 0.22]}>
+        <sphereGeometry args={[0.045, 12, 12]} />
+        <meshStandardMaterial color={DARK} />
+      </mesh>
+      <mesh position={[0.1, 0.08, 0.22]}>
+        <sphereGeometry args={[0.045, 12, 12]} />
+        <meshStandardMaterial color={DARK} />
+      </mesh>
+      <BubbleMouth />
+      {/* glassy transparent shell (drawn last, blends over the face) */}
       <mesh>
-        <sphereGeometry args={[0.32, 20, 20]} />
-        <meshStandardMaterial color="#bfe8ff" transparent opacity={0.4} />
+        <sphereGeometry args={[0.32, 24, 24]} />
+        <meshStandardMaterial
+          color="#bfe8ff"
+          transparent
+          opacity={0.22}
+          roughness={0.05}
+          metalness={0}
+        />
       </mesh>
-      <mesh position={[-0.09, 0.05, 0.26]}>
-        <sphereGeometry args={[0.04, 10, 10]} />
-        <meshStandardMaterial color={DARK} />
-      </mesh>
-      <mesh position={[0.09, 0.05, 0.26]}>
-        <sphereGeometry args={[0.04, 10, 10]} />
-        <meshStandardMaterial color={DARK} />
-      </mesh>
-      <mesh position={[0, -0.06, 0.27]} rotation={[0, 0, Math.PI]}>
-        <torusGeometry args={[0.06, 0.014, 8, 16, Math.PI]} />
-        <meshStandardMaterial color={DARK} />
+      {/* specular highlight to sell the glass */}
+      <mesh position={[-0.13, 0.16, 0.18]}>
+        <sphereGeometry args={[0.05, 10, 10]} />
+        <meshStandardMaterial
+          color="#ffffff"
+          transparent
+          opacity={0.6}
+          roughness={0.1}
+        />
       </mesh>
     </group>
   );
