@@ -1,23 +1,12 @@
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { useGameStore } from "./state/gameStore";
+import CharacterCreation from "./screens/CharacterCreation";
+import IntroSequence from "./screens/IntroSequence";
+import HubScene from "./screens/HubScene";
 
-// Placeholder scene — proves the Vite + R3F + Cloudflare Pages pipeline
-// works end to end. Real scenes live under src/scenes/ once game logic starts.
 export default function App() {
-  return (
-    <Canvas camera={{ position: [4, 3, 6], fov: 50 }}>
-      <color attach="background" args={["#0a0a12"]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[5, 8, 5]} intensity={1.2} />
-      <mesh rotation={[0, Math.PI / 4, 0]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#ff5a5f" />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1, 0]}>
-        <planeGeometry args={[20, 20]} />
-        <meshStandardMaterial color="#222233" />
-      </mesh>
-      <OrbitControls />
-    </Canvas>
-  );
+  const phase = useGameStore((s) => s.phase);
+
+  if (phase === "creation") return <CharacterCreation />;
+  if (phase === "intro") return <IntroSequence />;
+  return <HubScene />;
 }

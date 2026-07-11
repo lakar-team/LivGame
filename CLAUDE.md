@@ -36,7 +36,7 @@ Cloudflare Pages via GitHub auto-deploy from
 
 <!-- wiki-chain
 id: livgame-claude
-status: Skeleton scaffolded 2026-07-11 (Vite+TS+React+R3F+drei), git initialized, GitHub remote set, not yet pushed. No game logic beyond a placeholder scene.
+status: First playable slice built 2026-07-11 (scaffold pushed & live on Cloudflare). Phases creation->intro->hub via zustand. Series-accurate procedural characters (jester player/Player 2, floating Caine). Intro = fall-from-black-hole cutscene. Top-down/iso walkable hub (WASD, bounded) with Caine proximity "press E" placeholder dialogue. Deferred: adventure/mini-game loop, multiplayer, room customization, day/night+dinner, amusement park. NOTE: character+intro+hub work built but NOT yet pushed (commit pending user OK); embedded preview pane freezes rAF so animation/movement unverified by Claude — see [[livgame-verification-constraints]].
 updated: 2026-07-11
 links: [ai-platforms-claude, vtube-claude, ai-cad-claude, project-aibo-claude]
 -->

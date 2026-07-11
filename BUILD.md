@@ -22,12 +22,15 @@ all node/npm work in a **mirror on the local disk**, then copy the build
 output back:
 
 ```
-G:\My Drive\...\Liv Game        %LOCALAPPDATA%\Liv Game-build
+G:\My Drive\...\Liv Game        %LOCALAPPDATA%\LivGame-build
   src/, public/, package.json --->  (robocopy /MIR)
                                      npm install        (local disk: safe)
                                      npm run build
   dist/  <---------------------      dist/
 ```
+
+(The mirror directory name strips spaces from the project folder name — Vite's
+dev-server module resolution on Windows breaks on a space in its root path.)
 
 `node_modules` only ever exists in the mirror. The Drive folder never needs
 one (and `.gitignore` already excludes `node_modules/` and `dist/` from git).

@@ -42,7 +42,8 @@ $ErrorActionPreference = "Stop"
 # ---- paths -----------------------------------------------------------------
 $ProjectRoot = $PSScriptRoot
 $ProjectName = Split-Path $ProjectRoot -Leaf
-$MirrorRoot  = Join-Path $env:LOCALAPPDATA "$ProjectName-build"
+$MirrorSlug  = $ProjectName -replace '\s+', ''
+$MirrorRoot  = Join-Path $env:LOCALAPPDATA "$MirrorSlug-build"
 
 # Top-level items that make up the buildable source. Adjust per project.
 $SYNC_FILES = @("package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "index.html")
