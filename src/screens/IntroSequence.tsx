@@ -1,23 +1,18 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { DoubleSide, Group, Mesh } from "three";
-import Character from "../components/Character";
+import PlayerModel from "../components/PlayerModel";
 import Caine from "../components/Caine";
 import CircusTent from "../components/CircusTent";
 import { useGameStore } from "../state/gameStore";
 import type { CharacterAppearance } from "../state/gameStore";
+import { audio } from "../audio/AudioEngine";
 
 const GROUND_Y = 0;
 const HOLE_Y = 12;
 const GRAVITY = 12;
 // Closed-form time to hit the ground from the hole: y = HOLE_Y - g/2 t^2.
 const FALL_TIME = Math.sqrt((2 * (HOLE_Y - GROUND_Y)) / GRAVITY);
-
-const PLAYER2: CharacterAppearance = {
-  name: "Player 2",
-  skinColor: "#ffe0bd",
-  outfitColor: "#5c6bc0",
-};
 
 // --- environment ------------------------------------------------------------
 
@@ -101,11 +96,7 @@ function Faller({ appearance, delay, x, z, spin, onLand }: FallerProps) {
 
   return (
     <group ref={ref} position={[x, HOLE_Y, z]}>
-      <Character
-        skinColor={appearance.skinColor}
-        outfitColor={appearance.outfitColor}
-        name={appearance.name || undefined}
-      />
+      <PlayerModel appearance={appearance} showName />
     </group>
   );
 }
@@ -136,7 +127,7 @@ function CaineGreeter({ active }: { active: boolean }) {
   });
   return (
     <group ref={ref} position={[0, 0, 2.6]} scale={0}>
-      <Caine scale={1.1} />
+      <Caine scale={1.05} />
     </group>
   );
 }
@@ -144,16 +135,26 @@ function CaineGreeter({ active }: { active: boolean }) {
 // --- screen -----------------------------------------------------------------
 
 export default function IntroSequence() {
-  const character = useGameStore((s) => s.character);
+  const p1 = useGameStore((s) => s.p1);
+  const p2 = useGameStore((s) => s.p2);
   const setPhase = useGameStore((s) => s.setPhase);
   const [showCaine, setShowCaine] = useState(false);
   const [showButton, setShowButton] = useState(false);
   const landCount = useRef(0);
 
+  // Portal whoosh as the fall begins.
+  useEffect(() => {
+    audio.whoosh(1.6);
+  }, []);
+
   function handleLand() {
     landCount.current += 1;
+    audio.thud();
     if (landCount.current >= 2) {
-      window.setTimeout(() => setShowCaine(true), 500);
+      window.setTimeout(() => {
+        setShowCaine(true);
+        audio.caine();
+      }, 500);
       window.setTimeout(() => setShowButton(true), 1400);
     }
   }
@@ -168,18 +169,21 @@ export default function IntroSequence() {
         <CameraRig />
         <CircusTent />
         <BlackHole />
-        <Faller appearance={character} delay={0.3} x={-0.8} z={0} spin={2.4} onLand={handleLand} />
-        <Faller appearance={PLAYER2} delay={0.7} x={1.0} z={0.4} spin={-2.0} onLand={handleLand} />
+        <Faller appearance={p1} delay={0.3} x={-0.9} z={0} spin={2.4} onLand={handleLand} />
+        <Faller appearance={p2} delay={0.7} x={1.1} z={0.4} spin={-2.0} onLand={handleLand} />
         <CaineGreeter active={showCaine} />
       </Canvas>
 
       {/* overlays */}
       <button
-        onClick={() => setPhase("hub")}
+        onClick={() => {
+          audio.click();
+          setPhase("hub");
+        }}
         style={{
           position: "absolute",
           top: 20,
-          right: 24,
+          right: 74,
           padding: "8px 16px",
           fontSize: 13,
           borderRadius: 8,
@@ -213,15 +217,19 @@ export default function IntroSequence() {
         >
           <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4 }}>CAINE</div>
           <div style={{ fontSize: 18, lineHeight: 1.4 }}>
-            Welcome, {character.name || "newcomer"}, to the Digital Circus! You and your
-            friend are going to have a <em>wonderful</em> time here.
+            Welcome, {p1.name || "newcomer"} and {p2.name || "friend"}, to the Digital
+            Circus! Two new arrivals at once — how <em>delightful</em>! Come meet the
+            others.
           </div>
         </div>
       )}
 
       {showButton && (
         <button
-          onClick={() => setPhase("hub")}
+          onClick={() => {
+            audio.click();
+            setPhase("hub");
+          }}
           style={{
             position: "absolute",
             bottom: 48,

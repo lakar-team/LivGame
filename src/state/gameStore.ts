@@ -1,30 +1,74 @@
 import { create } from "zustand";
 
-export type GamePhase = "creation" | "intro" | "hub";
+export type GamePhase = "creation" | "intro" | "hub" | "adventure";
+
+export type HatId = "none" | "jester" | "tophat" | "crown" | "bow";
+export type OutfitId = "jester" | "suit" | "dress" | "overalls";
+export type FaceId = "happy" | "anxious" | "cool" | "cyclops";
 
 export interface CharacterAppearance {
   name: string;
-  skinColor: string;
-  outfitColor: string;
+  headColor: string;
+  primaryColor: string;
+  accentColor: string;
+  hat: HatId;
+  outfit: OutfitId;
+  face: FaceId;
 }
+
+export type PlayerId = "p1" | "p2";
+export type AdventureResult = "won" | "lost";
 
 interface GameState {
   phase: GamePhase;
-  character: CharacterAppearance;
+  p1: CharacterAppearance;
+  p2: CharacterAppearance;
+  muted: boolean;
+  adventuresWon: number;
+  lastAdventureResult: AdventureResult | null;
   setPhase: (phase: GamePhase) => void;
-  updateCharacter: (partial: Partial<CharacterAppearance>) => void;
+  updateCharacter: (id: PlayerId, partial: Partial<CharacterAppearance>) => void;
+  setMuted: (muted: boolean) => void;
+  finishAdventure: (result: AdventureResult) => void;
+  clearAdventureResult: () => void;
 }
 
-export const DEFAULT_CHARACTER: CharacterAppearance = {
+export const DEFAULT_P1: CharacterAppearance = {
   name: "",
-  skinColor: "#f2c9a1",
-  outfitColor: "#ff5a5f",
+  headColor: "#f2c9a1",
+  primaryColor: "#ff5a5f",
+  accentColor: "#2ec4b6",
+  hat: "jester",
+  outfit: "jester",
+  face: "anxious",
+};
+
+export const DEFAULT_P2: CharacterAppearance = {
+  name: "Player 2",
+  headColor: "#ffe0bd",
+  primaryColor: "#5c6bc0",
+  accentColor: "#ffb703",
+  hat: "tophat",
+  outfit: "suit",
+  face: "happy",
 };
 
 export const useGameStore = create<GameState>((set) => ({
   phase: "creation",
-  character: DEFAULT_CHARACTER,
+  p1: DEFAULT_P1,
+  p2: DEFAULT_P2,
+  muted: false,
+  adventuresWon: 0,
+  lastAdventureResult: null,
   setPhase: (phase) => set({ phase }),
-  updateCharacter: (partial) =>
-    set((state) => ({ character: { ...state.character, ...partial } })),
+  updateCharacter: (id, partial) =>
+    set((state) => ({ [id]: { ...state[id], ...partial } }) as Partial<GameState>),
+  setMuted: (muted) => set({ muted }),
+  finishAdventure: (result) =>
+    set((state) => ({
+      lastAdventureResult: result,
+      adventuresWon: state.adventuresWon + (result === "won" ? 1 : 0),
+      phase: "hub",
+    })),
+  clearAdventureResult: () => set({ lastAdventureResult: null }),
 }));

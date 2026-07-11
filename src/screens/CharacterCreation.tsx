@@ -1,20 +1,42 @@
 import { useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import Character from "../components/Character";
+import PlayerModel from "../components/PlayerModel";
 import { useGameStore } from "../state/gameStore";
+import type { FaceId, HatId, OutfitId, PlayerId } from "../state/gameStore";
+import { audio } from "../audio/AudioEngine";
 
-const SKIN_COLORS = ["#f2c9a1", "#c68642", "#8d5524", "#ffe0bd", "#e0ac69", "#7bdff2"];
-const OUTFIT_COLORS = ["#ff5a5f", "#2ec4b6", "#5c6bc0", "#ffb703", "#8338ec", "#ef476f"];
+const HEAD_COLORS = ["#f2c9a1", "#c68642", "#8d5524", "#ffe0bd", "#7bdff2", "#b07fe0"];
+const BODY_COLORS = ["#ff5a5f", "#2ec4b6", "#5c6bc0", "#ffb703", "#8338ec", "#ef476f"];
 
-function RotatingCharacter({ skinColor, outfitColor, name }: { skinColor: string; outfitColor: string; name: string }) {
+const HATS: { id: HatId; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "jester", label: "Jester" },
+  { id: "tophat", label: "Top hat" },
+  { id: "crown", label: "Crown" },
+  { id: "bow", label: "Bow" },
+];
+const OUTFITS: { id: OutfitId; label: string }[] = [
+  { id: "jester", label: "Jester" },
+  { id: "suit", label: "Suit" },
+  { id: "dress", label: "Dress" },
+  { id: "overalls", label: "Overalls" },
+];
+const FACES: { id: FaceId; label: string }[] = [
+  { id: "happy", label: "Happy" },
+  { id: "anxious", label: "Anxious" },
+  { id: "cool", label: "Cool" },
+  { id: "cyclops", label: "Cyclops" },
+];
+
+function Turntable({ children, x }: { children: React.ReactNode; x: number }) {
   const ref = useRef<Group>(null);
   useFrame((_, delta) => {
-    if (ref.current) ref.current.rotation.y += delta * 0.5;
+    if (ref.current) ref.current.rotation.y += delta * 0.45;
   });
   return (
-    <group ref={ref} position={[0, -1.05, 0]}>
-      <Character skinColor={skinColor} outfitColor={outfitColor} name={name || undefined} />
+    <group position={[x, -1.0, 0]}>
+      <group ref={ref}>{children}</group>
     </group>
   );
 }
@@ -31,17 +53,20 @@ function Swatches({
   label: string;
 }) {
   return (
-    <div style={{ marginBottom: 20 }}>
-      <div style={{ fontSize: 13, opacity: 0.8, marginBottom: 8 }}>{label}</div>
-      <div style={{ display: "flex", gap: 10 }}>
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 6 }}>{label}</div>
+      <div style={{ display: "flex", gap: 8 }}>
         {colors.map((c) => (
           <button
             key={c}
-            onClick={() => onSelect(c)}
+            onClick={() => {
+              audio.select();
+              onSelect(c);
+            }}
             aria-label={c}
             style={{
-              width: 36,
-              height: 36,
+              width: 30,
+              height: 30,
               borderRadius: "50%",
               background: c,
               border: selected === c ? "3px solid white" : "3px solid transparent",
@@ -55,17 +80,61 @@ function Swatches({
   );
 }
 
+function OptionRow<T extends string>({
+  options,
+  selected,
+  onSelect,
+  label,
+}: {
+  options: { id: T; label: string }[];
+  selected: T;
+  onSelect: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 6 }}>{label}</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            onClick={() => {
+              audio.select();
+              onSelect(o.id);
+            }}
+            style={{
+              padding: "6px 12px",
+              fontSize: 13,
+              borderRadius: 8,
+              border: selected === o.id ? "1px solid white" : "1px solid #444",
+              background: selected === o.id ? "#ffffff22" : "#1a1a26",
+              color: "white",
+              cursor: "pointer",
+            }}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function CharacterCreation() {
-  const character = useGameStore((s) => s.character);
+  const p1 = useGameStore((s) => s.p1);
+  const p2 = useGameStore((s) => s.p2);
   const updateCharacter = useGameStore((s) => s.updateCharacter);
   const setPhase = useGameStore((s) => s.setPhase);
-  const [nameDraft, setNameDraft] = useState(character.name);
+  const [tab, setTab] = useState<PlayerId>("p1");
 
-  const canStart = nameDraft.trim().length > 0;
+  const active = tab === "p1" ? p1 : p2;
+  const canStart = p1.name.trim().length > 0 && p2.name.trim().length > 0;
 
   function handleStart() {
     if (!canStart) return;
-    updateCharacter({ name: nameDraft.trim() });
+    audio.click();
+    updateCharacter("p1", { name: p1.name.trim() });
+    updateCharacter("p2", { name: p2.name.trim() });
     setPhase("intro");
   }
 
@@ -81,64 +150,123 @@ export default function CharacterCreation() {
       }}
     >
       <div style={{ flex: "1 1 55%" }}>
-        <Canvas camera={{ position: [0, 0.2, 4.3], fov: 45 }}>
+        <Canvas camera={{ position: [0, 0.4, 4.6], fov: 45 }}>
           <color attach="background" args={["#0a0a12"]} />
           <ambientLight intensity={0.7} />
           <directionalLight position={[3, 5, 4]} intensity={1.1} />
-          <RotatingCharacter skinColor={character.skinColor} outfitColor={character.outfitColor} name={nameDraft} />
+          <Turntable x={-1.0}>
+            <PlayerModel appearance={p1} showName />
+          </Turntable>
+          <Turntable x={1.0}>
+            <PlayerModel appearance={p2} showName />
+          </Turntable>
         </Canvas>
       </div>
 
       <div
         style={{
-          flex: "0 0 380px",
-          padding: "48px 40px",
+          flex: "0 0 400px",
+          padding: "28px 32px",
+          overflowY: "auto",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
         }}
       >
-        <h1 style={{ fontSize: 28, marginBottom: 4 }}>Livgame</h1>
-        <p style={{ opacity: 0.7, marginBottom: 32, fontSize: 14 }}>Create your character</p>
+        <h1 style={{ fontSize: 26, marginBottom: 2 }}>Livgame</h1>
+        <p style={{ opacity: 0.7, marginBottom: 18, fontSize: 13 }}>
+          Create both performers — one keyboard, two players
+        </p>
 
-        <label style={{ fontSize: 13, opacity: 0.8, marginBottom: 8, display: "block" }}>Name</label>
+        {/* player tabs */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+          {(["p1", "p2"] as PlayerId[]).map((id) => (
+            <button
+              key={id}
+              onClick={() => {
+                audio.click();
+                setTab(id);
+              }}
+              style={{
+                flex: 1,
+                padding: "10px 0",
+                fontSize: 14,
+                fontWeight: 600,
+                borderRadius: 10,
+                border: tab === id ? "1px solid white" : "1px solid #444",
+                background: tab === id ? "#ffffff22" : "#1a1a26",
+                color: "white",
+                cursor: "pointer",
+              }}
+            >
+              {id === "p1" ? "Player 1 (WASD)" : "Player 2 (Arrows)"}
+            </button>
+          ))}
+        </div>
+
+        <label style={{ fontSize: 12, opacity: 0.75, marginBottom: 6, display: "block" }}>
+          Name
+        </label>
         <input
-          value={nameDraft}
-          onChange={(e) => setNameDraft(e.target.value)}
+          value={active.name}
+          onChange={(e) => updateCharacter(tab, { name: e.target.value })}
           maxLength={20}
           placeholder="Enter a name"
           style={{
             width: "100%",
-            padding: "10px 12px",
-            fontSize: 16,
+            padding: "9px 12px",
+            fontSize: 15,
             borderRadius: 8,
             border: "1px solid #444",
             background: "#1a1a26",
             color: "white",
-            marginBottom: 24,
+            marginBottom: 16,
             boxSizing: "border-box",
           }}
         />
 
         <Swatches
-          colors={SKIN_COLORS}
-          selected={character.skinColor}
-          onSelect={(c) => updateCharacter({ skinColor: c })}
-          label="Skin tone"
+          colors={HEAD_COLORS}
+          selected={active.headColor}
+          onSelect={(c) => updateCharacter(tab, { headColor: c })}
+          label="Head"
         />
         <Swatches
-          colors={OUTFIT_COLORS}
-          selected={character.outfitColor}
-          onSelect={(c) => updateCharacter({ outfitColor: c })}
-          label="Outfit color"
+          colors={BODY_COLORS}
+          selected={active.primaryColor}
+          onSelect={(c) => updateCharacter(tab, { primaryColor: c })}
+          label="Primary color"
+        />
+        <Swatches
+          colors={BODY_COLORS}
+          selected={active.accentColor}
+          onSelect={(c) => updateCharacter(tab, { accentColor: c })}
+          label="Accent color"
+        />
+        <OptionRow
+          options={OUTFITS}
+          selected={active.outfit}
+          onSelect={(id) => updateCharacter(tab, { outfit: id })}
+          label="Outfit"
+        />
+        <OptionRow
+          options={HATS}
+          selected={active.hat}
+          onSelect={(id) => updateCharacter(tab, { hat: id })}
+          label="Hat"
+        />
+        <OptionRow
+          options={FACES}
+          selected={active.face}
+          onSelect={(id) => updateCharacter(tab, { face: id })}
+          label="Face"
         />
 
         <button
           onClick={handleStart}
           disabled={!canStart}
           style={{
-            marginTop: 12,
-            padding: "14px 20px",
+            marginTop: 8,
+            padding: "13px 20px",
             fontSize: 16,
             fontWeight: 600,
             borderRadius: 10,
@@ -150,6 +278,11 @@ export default function CharacterCreation() {
         >
           Fall into the circus
         </button>
+        {!canStart && (
+          <div style={{ fontSize: 12, opacity: 0.6, marginTop: 8, textAlign: "center" }}>
+            Both players need a name
+          </div>
+        )}
       </div>
     </div>
   );

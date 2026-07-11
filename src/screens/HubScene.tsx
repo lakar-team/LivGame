@@ -2,103 +2,56 @@ import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
-import { Group, Vector3 } from "three";
+import { Vector3 } from "three";
 import CircusTent from "../components/CircusTent";
-import Character from "../components/Character";
 import Caine from "../components/Caine";
-import { useKeyboard } from "../hooks/useKeyboard";
+import ControlledPlayer, { WASD, ARROWS } from "../components/ControlledPlayer";
+import { IdleNPC, Ragatha, Jax, Gangle, Zooble, Kinger, Bubble } from "../components/CastNPCs";
 import { useGameStore } from "../state/gameStore";
-import type { CharacterAppearance } from "../state/gameStore";
+import { audio } from "../audio/AudioEngine";
 
-const PLAYER2: CharacterAppearance = {
-  name: "Player 2",
-  skinColor: "#ffe0bd",
-  outfitColor: "#5c6bc0",
-};
-
-const BOUND = 8.6; // keep the player inside the performance ring
-const SPEED = 5;
-const CAM_OFFSET = new Vector3(0, 16, 13); // angled-down isometric view
+const BOUND = 8.6;
+const CAM_OFFSET = new Vector3(0, 17, 14);
 const CAINE_POS = new Vector3(5, 0, -2);
 const TALK_RADIUS = 3.2;
+const _mid = new Vector3();
 const _tmp = new Vector3();
 
-function Player({
-  appearance,
-  posRef,
+function MidpointCamera({
+  aRef,
+  bRef,
 }: {
-  appearance: CharacterAppearance;
-  posRef: MutableRefObject<Vector3>;
+  aRef: MutableRefObject<Vector3>;
+  bRef: MutableRefObject<Vector3>;
 }) {
-  const ref = useRef<Group>(null);
-  const keys = useKeyboard();
-
-  useFrame((_, dt) => {
-    const grp = ref.current;
-    if (!grp) return;
-    const k = keys.current;
-    let dx = 0;
-    let dz = 0;
-    if (k["w"] || k["arrowup"]) dz -= 1;
-    if (k["s"] || k["arrowdown"]) dz += 1;
-    if (k["a"] || k["arrowleft"]) dx -= 1;
-    if (k["d"] || k["arrowright"]) dx += 1;
-
-    const len = Math.hypot(dx, dz);
-    if (len > 0) {
-      dx /= len;
-      dz /= len;
-      grp.position.x += dx * SPEED * dt;
-      grp.position.z += dz * SPEED * dt;
-      const r = Math.hypot(grp.position.x, grp.position.z);
-      if (r > BOUND) {
-        grp.position.x *= BOUND / r;
-        grp.position.z *= BOUND / r;
-      }
-      // face the direction of travel (+z is the character's forward)
-      grp.rotation.y = Math.atan2(dx, dz);
-    }
-    posRef.current.copy(grp.position);
-  });
-
-  return (
-    <group ref={ref} position={[0, 0, 3]}>
-      <Character
-        skinColor={appearance.skinColor}
-        outfitColor={appearance.outfitColor}
-        name={appearance.name || undefined}
-      />
-    </group>
-  );
-}
-
-function FollowCamera({ posRef }: { posRef: MutableRefObject<Vector3> }) {
   const { camera } = useThree();
   useFrame(() => {
-    const t = posRef.current;
-    _tmp.set(t.x + CAM_OFFSET.x, CAM_OFFSET.y, t.z + CAM_OFFSET.z);
-    camera.position.lerp(_tmp, 0.12);
-    camera.lookAt(t.x, 1, t.z);
+    _mid.copy(aRef.current).add(bRef.current).multiplyScalar(0.5);
+    _tmp.set(_mid.x + CAM_OFFSET.x, CAM_OFFSET.y, _mid.z + CAM_OFFSET.z);
+    camera.position.lerp(_tmp, 0.1);
+    camera.lookAt(_mid.x, 1, _mid.z);
   });
   return null;
 }
 
-// Fires onChange only when the player crosses the interaction boundary, so we
-// don't call setState every frame.
+// Fires onChange only when either player crosses the interaction boundary.
 function ProximityWatcher({
-  posRef,
+  aRef,
+  bRef,
   target,
   radius,
   onChange,
 }: {
-  posRef: MutableRefObject<Vector3>;
+  aRef: MutableRefObject<Vector3>;
+  bRef: MutableRefObject<Vector3>;
   target: Vector3;
   radius: number;
   onChange: (inside: boolean) => void;
 }) {
   const inside = useRef(false);
   useFrame(() => {
-    const now = posRef.current.distanceTo(target) < radius;
+    const d = Math.min(aRef.current.distanceTo(target), bRef.current.distanceTo(target));
+    const now = d < radius;
     if (now !== inside.current) {
       inside.current = now;
       onChange(now);
@@ -119,7 +72,6 @@ function HubProps() {
   });
   return (
     <group>
-      {/* central stage podium — a landmark to orient around */}
       <mesh position={[0, 0.15, 0]} receiveShadow castShadow>
         <cylinderGeometry args={[2.2, 2.5, 0.3, 32]} />
         <meshStandardMaterial color="#7a3b8f" />
@@ -133,14 +85,37 @@ function HubProps() {
   );
 }
 
+const faceCenter = (x: number, z: number) => Math.atan2(-x, -z);
+
 export default function HubScene() {
-  const character = useGameStore((s) => s.character);
-  const posRef = useRef(new Vector3(0, 0, 3));
+  const p1 = useGameStore((s) => s.p1);
+  const p2 = useGameStore((s) => s.p2);
+  const setPhase = useGameStore((s) => s.setPhase);
+  const adventuresWon = useGameStore((s) => s.adventuresWon);
+  const lastAdventureResult = useGameStore((s) => s.lastAdventureResult);
+  const clearAdventureResult = useGameStore((s) => s.clearAdventureResult);
+
+  const posA = useRef(new Vector3(-1.2, 0, 3));
+  const posB = useRef(new Vector3(1.2, 0, 3));
 
   const [inRange, setInRange] = useState(false);
   const [talking, setTalking] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
   const inRangeRef = useRef(false);
   const talkingRef = useRef(false);
+
+  // One-time toast reacting to the last adventure's outcome.
+  useEffect(() => {
+    if (!lastAdventureResult) return;
+    setBanner(
+      lastAdventureResult === "won"
+        ? "CAINE: A splendid show! The crowd goes mild!"
+        : "CAINE: Back so soon? The gumballs remain uncollected...",
+    );
+    clearAdventureResult();
+    const id = window.setTimeout(() => setBanner(null), 7000);
+    return () => window.clearTimeout(id);
+  }, [lastAdventureResult, clearAdventureResult]);
 
   function closeDialogue() {
     talkingRef.current = false;
@@ -150,7 +125,12 @@ export default function HubScene() {
   function handleRangeChange(inside: boolean) {
     inRangeRef.current = inside;
     setInRange(inside);
-    if (!inside) closeDialogue(); // walking away ends the conversation
+    if (!inside) closeDialogue();
+  }
+
+  function startAdventure() {
+    audio.click();
+    setPhase("adventure");
   }
 
   useEffect(() => {
@@ -159,6 +139,7 @@ export default function HubScene() {
       if (key === "e" && inRangeRef.current && !talkingRef.current) {
         talkingRef.current = true;
         setTalking(true);
+        audio.caine();
       } else if (key === "escape" && talkingRef.current) {
         closeDialogue();
       }
@@ -169,21 +150,21 @@ export default function HubScene() {
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Canvas shadows camera={{ position: [0, 16, 16], fov: 42 }}>
+      <Canvas shadows camera={{ position: [0, 17, 17], fov: 42 }}>
         <color attach="background" args={["#160c22"]} />
-        <fog attach="fog" args={["#160c22", 20, 46]} />
+        <fog attach="fog" args={["#160c22", 22, 48]} />
         <ambientLight intensity={0.55} />
         <directionalLight position={[8, 16, 8]} intensity={0.9} castShadow />
         <pointLight position={[0, 8, 0]} intensity={20} distance={26} color="#ffd9a0" />
         <CircusTent />
         <HubProps />
 
-        {/* Caine, standing by (interaction point — no adventure system yet) */}
-        <group position={[CAINE_POS.x, 0, CAINE_POS.z]}>
+        {/* Caine + Bubble */}
+        <group position={[CAINE_POS.x, 0, CAINE_POS.z]} rotation={[0, faceCenter(CAINE_POS.x, CAINE_POS.z), 0]}>
           <Caine />
-          <Billboard position={[0, 3.1, 0]}>
+          <Billboard position={[0, 3.2, 0]}>
             <Text
-              fontSize={0.32}
+              fontSize={0.28}
               color="#ffd54a"
               anchorX="center"
               anchorY="middle"
@@ -194,20 +175,33 @@ export default function HubScene() {
             </Text>
           </Billboard>
         </group>
+        <Bubble position={[6.4, 1.6, -0.6]} />
 
-        {/* companion who fell in with you, standing near the stage */}
-        <group position={[-2.4, 0, 1]}>
-          <Character
-            skinColor={PLAYER2.skinColor}
-            outfitColor={PLAYER2.outfitColor}
-            name={PLAYER2.name}
-          />
-        </group>
+        {/* the cast, hanging around the tent */}
+        <IdleNPC position={[-3.5, 0, -5]} rotationY={faceCenter(-3.5, -5)} label="Ragatha" labelHeight={2.3}>
+          <Ragatha />
+        </IdleNPC>
+        <IdleNPC position={[3, 0, -6]} rotationY={faceCenter(3, -6)} label="Jax" labelHeight={2.9}>
+          <Jax />
+        </IdleNPC>
+        <IdleNPC position={[-6.2, 0, 0.5]} rotationY={faceCenter(-6.2, 0.5)} label="Gangle" labelHeight={2.4}>
+          <Gangle />
+        </IdleNPC>
+        <IdleNPC position={[-4.5, 0, 4.8]} rotationY={faceCenter(-4.5, 4.8)} label="Zooble" labelHeight={2.2}>
+          <Zooble />
+        </IdleNPC>
+        <IdleNPC position={[4.6, 0, 4.2]} rotationY={faceCenter(4.6, 4.2)} label="Kinger" labelHeight={2.2}>
+          <Kinger />
+        </IdleNPC>
 
-        <Player appearance={character} posRef={posRef} />
-        <FollowCamera posRef={posRef} />
+        {/* players */}
+        <ControlledPlayer appearance={p1} keymap={WASD} start={[-1.2, 3]} bound={BOUND} posRef={posA} />
+        <ControlledPlayer appearance={p2} keymap={ARROWS} start={[1.2, 3]} bound={BOUND} posRef={posB} />
+
+        <MidpointCamera aRef={posA} bRef={posB} />
         <ProximityWatcher
-          posRef={posRef}
+          aRef={posA}
+          bRef={posB}
           target={CAINE_POS}
           radius={TALK_RADIUS}
           onChange={handleRangeChange}
@@ -229,11 +223,35 @@ export default function HubScene() {
           pointerEvents: "none",
         }}
       >
-        <div style={{ fontSize: 15, fontWeight: 600 }}>{character.name || "Newcomer"}</div>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>
+          {p1.name || "P1"} & {p2.name || "P2"}
+        </div>
         <div style={{ fontSize: 12, opacity: 0.75, marginTop: 2 }}>
-          The Circus Hub · Chapter 1
+          The Circus Hub · Adventures won: {adventuresWon}
         </div>
       </div>
+
+      {banner && (
+        <div
+          style={{
+            position: "absolute",
+            top: 18,
+            left: "50%",
+            transform: "translateX(-50%)",
+            padding: "10px 20px",
+            borderRadius: 10,
+            background: "#1a1030dd",
+            border: "1px solid #ffd54a66",
+            color: "white",
+            fontSize: 14,
+            fontFamily: "system-ui, sans-serif",
+            pointerEvents: "none",
+            maxWidth: "60%",
+          }}
+        >
+          {banner}
+        </div>
+      )}
 
       {!talking && (
         <div
@@ -250,6 +268,7 @@ export default function HubScene() {
             fontSize: 13,
             fontFamily: "system-ui, sans-serif",
             pointerEvents: "none",
+            whiteSpace: "nowrap",
           }}
         >
           {inRange ? (
@@ -257,12 +276,13 @@ export default function HubScene() {
               Press <b>E</b> to talk to Caine
             </span>
           ) : (
-            "WASD / arrow keys to explore"
+            <span>
+              <b>P1:</b> WASD · <b>P2:</b> Arrow keys · walk up to Caine for an adventure
+            </span>
           )}
         </div>
       )}
 
-      {/* Caine dialogue (placeholder — the adventure system comes later) */}
       {talking && (
         <div
           style={{
@@ -270,7 +290,7 @@ export default function HubScene() {
             bottom: 40,
             left: "50%",
             transform: "translateX(-50%)",
-            width: "min(600px, 90%)",
+            width: "min(620px, 90%)",
             padding: "20px 24px",
             borderRadius: 14,
             background: "#1a1030ee",
@@ -283,28 +303,31 @@ export default function HubScene() {
             CAINE
           </div>
           <div style={{ fontSize: 17, lineHeight: 1.45, marginBottom: 18 }}>
-            Ahh, settling in nicely, {character.name || "newcomer"}? Marvellous! Soon I'll
-            conjure up a grand <em>adventure</em> for you and the others — but it's not quite
-            ready. For now: explore, mingle, and do try not to get abstracted!
+            Ladies and gentle-jesters! I present... the <em>GUMBALL GAUNTLET</em>! Scoop up
+            every last gumball before the clock runs out — and do mind the taffy spinner,
+            it has a <em>wicked</em> swing. Ready to earn your stripes?
           </div>
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
             <button
-              disabled
-              title="Coming in a later update"
+              onClick={startAdventure}
               style={{
                 padding: "10px 18px",
                 fontSize: 14,
+                fontWeight: 600,
                 borderRadius: 8,
-                border: "1px solid #ffffff22",
-                background: "#ffffff11",
-                color: "#ffffff66",
-                cursor: "not-allowed",
+                border: "none",
+                background: "#2ec4b6",
+                color: "#0a2a26",
+                cursor: "pointer",
               }}
             >
-              Start an adventure (soon)
+              Start the adventure!
             </button>
             <button
-              onClick={closeDialogue}
+              onClick={() => {
+                audio.click();
+                closeDialogue();
+              }}
               style={{
                 padding: "10px 18px",
                 fontSize: 14,
@@ -316,7 +339,7 @@ export default function HubScene() {
                 cursor: "pointer",
               }}
             >
-              Close (Esc)
+              Not yet (Esc)
             </button>
           </div>
         </div>
