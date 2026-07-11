@@ -165,76 +165,143 @@ export function Ragatha() {
   );
 }
 
-// ---- Jax: tall purple rabbit in overalls -----------------------------------
+// ---- Jax: tall, lanky purple rabbit — smug visor eyes, pink overalls -------
 export function Jax() {
   const LAV = "#a97fd6";
+  const LAV_DARK = "#8a63c0";
+  const PINK = "#ef8fa6";
+  const YELLOW = "#ffd54a";
   return (
     <group>
-      {/* legs */}
-      {[-0.12, 0.12].map((x) => (
-        <mesh key={x} position={[x, 0.28, 0]} castShadow>
-          <cylinderGeometry args={[0.07, 0.065, 0.55, 10]} />
+      {/* long thin legs */}
+      {[-0.1, 0.1].map((x) => (
+        <mesh key={x} position={[x, 0.54, 0]} castShadow>
+          <cylinderGeometry args={[0.052, 0.046, 0.92, 10]} />
           <meshStandardMaterial color={LAV} />
         </mesh>
       ))}
-      {/* big feet */}
+      {/* pink ankle cuffs */}
+      {[-0.1, 0.1].map((x) => (
+        <mesh key={x} position={[x, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.052, 0.026, 8, 14]} />
+          <meshStandardMaterial color={PINK} />
+        </mesh>
+      ))}
+      {/* yellow feet */}
+      {[-0.1, 0.1].map((x) => (
+        <mesh key={x} position={[x, 0.045, 0.08]} castShadow>
+          <boxGeometry args={[0.1, 0.08, 0.26]} />
+          <meshStandardMaterial color={YELLOW} />
+        </mesh>
+      ))}
+
+      {/* purple torso (long-sleeve top peeking above the bib) */}
+      <mesh position={[0, 1.28, 0]} castShadow>
+        <capsuleGeometry args={[0.185, 0.42, 6, 12]} />
+        <meshStandardMaterial color={LAV} />
+      </mesh>
+      {/* pink waist band */}
+      <mesh position={[0, 1.03, 0]}>
+        <cylinderGeometry args={[0.2, 0.21, 0.18, 14]} />
+        <meshStandardMaterial color={PINK} />
+      </mesh>
+      {/* pink overalls bib */}
+      <mesh position={[0, 1.28, 0.165]}>
+        <boxGeometry args={[0.28, 0.32, 0.05]} />
+        <meshStandardMaterial color={PINK} />
+      </mesh>
+      {/* round belly patch */}
+      <mesh position={[0, 1.24, 0.2]}>
+        <cylinderGeometry args={[0.08, 0.08, 0.02, 20]} />
+        <meshStandardMaterial color={LAV_DARK} />
+      </mesh>
+      {/* shoulder straps */}
       {[-0.13, 0.13].map((x) => (
-        <mesh key={x} position={[x, 0.05, 0.09]}>
-          <boxGeometry args={[0.14, 0.09, 0.34]} />
-          <meshStandardMaterial color={LAV} />
+        <mesh key={x} position={[x, 1.46, 0.06]} rotation={[0.15, 0, 0]}>
+          <boxGeometry args={[0.06, 0.34, 0.04]} />
+          <meshStandardMaterial color={PINK} />
         </mesh>
       ))}
-      {/* torso + overalls */}
-      <mesh position={[0, 0.95, 0]} castShadow>
-        <capsuleGeometry args={[0.24, 0.55, 6, 12]} />
-        <meshStandardMaterial color={LAV} />
-      </mesh>
-      <mesh position={[0, 0.78, 0]}>
-        <cylinderGeometry args={[0.25, 0.26, 0.3, 14]} />
-        <meshStandardMaterial color="#c96f2f" />
-      </mesh>
-      <mesh position={[0, 1.02, 0.2]}>
-        <boxGeometry args={[0.26, 0.24, 0.06]} />
-        <meshStandardMaterial color="#c96f2f" />
-      </mesh>
-      {/* arms + yellow gloves */}
-      {[-0.3, 0.3].map((x) => (
-        <group key={x} position={[x, 1.18, 0]} rotation={[0, 0, x > 0 ? -0.25 : 0.25]}>
-          <mesh position={[0, -0.22, 0]} castShadow>
-            <cylinderGeometry args={[0.055, 0.05, 0.44, 10]} />
-            <meshStandardMaterial color={LAV} />
-          </mesh>
-          <mesh position={[0, -0.48, 0]}>
-            <sphereGeometry args={[0.085, 12, 12]} />
-            <meshStandardMaterial color="#ffd54a" />
-          </mesh>
-        </group>
+      {/* purple shoulder poms */}
+      {[-0.13, 0.13].map((x) => (
+        <mesh key={x} position={[x, 1.62, 0.06]}>
+          <sphereGeometry args={[0.06, 12, 12]} />
+          <meshStandardMaterial color={LAV_DARK} />
+        </mesh>
       ))}
-      {/* head */}
-      <mesh position={[0, 1.62, 0]} castShadow>
-        <sphereGeometry args={[0.26, 20, 20]} />
+
+      {/* long thin arms — right hand out, left hand resting near the hip */}
+      <group position={[0.24, 1.58, 0]} rotation={[0, 0, -0.6]}>
+        <mesh position={[0, -0.34, 0]} castShadow>
+          <cylinderGeometry args={[0.048, 0.042, 0.68, 10]} />
+          <meshStandardMaterial color={LAV} />
+        </mesh>
+        <mesh position={[0, -0.72, 0]}>
+          <sphereGeometry args={[0.075, 12, 12]} />
+          <meshStandardMaterial color={YELLOW} />
+        </mesh>
+      </group>
+      <group position={[-0.24, 1.58, 0]} rotation={[0.3, 0, 0.85]}>
+        <mesh position={[0, -0.3, 0]} castShadow>
+          <cylinderGeometry args={[0.048, 0.042, 0.6, 10]} />
+          <meshStandardMaterial color={LAV} />
+        </mesh>
+        <mesh position={[0, -0.62, 0]}>
+          <sphereGeometry args={[0.075, 12, 12]} />
+          <meshStandardMaterial color={YELLOW} />
+        </mesh>
+      </group>
+
+      {/* small head atop the long body */}
+      <mesh position={[0, 1.83, 0]} castShadow>
+        <sphereGeometry args={[0.2, 20, 20]} />
         <meshStandardMaterial color={LAV} />
       </mesh>
-      {/* yellow eyes */}
-      <Eyes y={1.66} z={0.19} color="#ffd54a" r={0.06} />
-      {/* wide grin + buck teeth */}
-      <Smile y={1.54} z={0.2} r={0.1} />
-      <mesh position={[-0.035, 1.48, 0.22]}>
-        <boxGeometry args={[0.06, 0.08, 0.02]} />
-        <meshStandardMaterial color="#ffffff" />
+      {/* smug dark visor across the eyes */}
+      <mesh position={[0, 1.88, 0.155]} scale={[1, 0.55, 0.4]}>
+        <sphereGeometry args={[0.135, 20, 20]} />
+        <meshStandardMaterial color={DARK} />
       </mesh>
-      <mesh position={[0.035, 1.48, 0.22]}>
-        <boxGeometry args={[0.06, 0.08, 0.02]} />
-        <meshStandardMaterial color="#ffffff" />
+      <mesh position={[-0.055, 1.895, 0.2]} rotation={[0, 0, -0.35]}>
+        <boxGeometry args={[0.06, 0.014, 0.01]} />
+        <meshStandardMaterial color="#3a2a55" />
       </mesh>
-      {/* long ears */}
-      <mesh position={[-0.11, 2.12, 0]} rotation={[0, 0, 0.12]} castShadow>
-        <capsuleGeometry args={[0.06, 0.55, 4, 10]} />
+      <mesh position={[0.055, 1.895, 0.2]} rotation={[0, 0, 0.35]}>
+        <boxGeometry args={[0.06, 0.014, 0.01]} />
+        <meshStandardMaterial color="#3a2a55" />
+      </mesh>
+      {/* huge toothy grin */}
+      <mesh position={[0, 1.72, 0.17]} scale={[1.5, 0.85, 0.5]}>
+        <sphereGeometry args={[0.115, 20, 20]} />
+        <meshStandardMaterial color="#3a1f24" />
+      </mesh>
+      <mesh position={[0, 1.755, 0.21]} scale={[1.4, 0.55, 0.4]}>
+        <sphereGeometry args={[0.105, 20, 20]} />
+        <meshStandardMaterial color="#fbf7ec" />
+      </mesh>
+      {[-0.1, -0.033, 0.033, 0.1].map((x) => (
+        <mesh key={x} position={[x, 1.7, 0.235]}>
+          <boxGeometry args={[0.05, 0.075, 0.02]} />
+          <meshStandardMaterial color="#fbf7ec" />
+        </mesh>
+      ))}
+      {/* long ears, close together, standing straight up */}
+      <mesh position={[-0.07, 2.32, -0.01]} rotation={[0, 0, 0.05]} castShadow>
+        <capsuleGeometry args={[0.05, 0.62, 4, 10]} />
         <meshStandardMaterial color={LAV} />
       </mesh>
-      <mesh position={[0.11, 2.12, 0]} rotation={[0, 0, -0.12]} castShadow>
-        <capsuleGeometry args={[0.06, 0.55, 4, 10]} />
+      <mesh position={[0.07, 2.32, -0.01]} rotation={[0, 0, -0.05]} castShadow>
+        <capsuleGeometry args={[0.05, 0.62, 4, 10]} />
         <meshStandardMaterial color={LAV} />
+      </mesh>
+      {/* inner-ear tint */}
+      <mesh position={[-0.07, 2.32, 0.035]} rotation={[0, 0, 0.05]}>
+        <capsuleGeometry args={[0.025, 0.5, 4, 8]} />
+        <meshStandardMaterial color={PINK} />
+      </mesh>
+      <mesh position={[0.07, 2.32, 0.035]} rotation={[0, 0, -0.05]}>
+        <capsuleGeometry args={[0.025, 0.5, 4, 8]} />
+        <meshStandardMaterial color={PINK} />
       </mesh>
     </group>
   );
