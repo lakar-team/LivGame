@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { MutableRefObject, ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Vector3 } from "three";
@@ -12,10 +12,83 @@ import { audio } from "../audio/AudioEngine";
 
 const BOUND = 8.6;
 const CAM_OFFSET = new Vector3(0, 17, 14);
-const CAINE_POS = new Vector3(5, 0, -2);
-const TALK_RADIUS = 3.2;
+const TALK_RADIUS = 3.0;
 const _mid = new Vector3();
 const _tmp = new Vector3();
+
+interface NpcDef {
+  id: string;
+  name: string;
+  pos: [number, number, number];
+  labelHeight: number;
+  node: ReactNode;
+  lines: string[];
+}
+
+const CAINE_POS: [number, number, number] = [5, 0, -2];
+
+const NPCS: NpcDef[] = [
+  {
+    id: "ragatha",
+    name: "Ragatha",
+    pos: [-3.5, 0, -5],
+    labelHeight: 2.3,
+    node: <Ragatha />,
+    lines: [
+      "Oh, hello! Don't mind the stitching — I'm holding together just fine.",
+      "Caine means well. Mostly. Usually. Some of the time.",
+      "If an adventure gets scary, just... don't look down. Or back. Or ahead.",
+    ],
+  },
+  {
+    id: "jax",
+    name: "Jax",
+    pos: [3, 0, -6],
+    labelHeight: 2.9,
+    node: <Jax />,
+    lines: [
+      "Fresh meat! I mean — welcome, welcome, ha!",
+      "Rules? There are no rules here, pals. That's the fun part.",
+      "Try not to embarrass yourselves out there. I'll be watching. And laughing.",
+    ],
+  },
+  {
+    id: "gangle",
+    name: "Gangle",
+    pos: [-6.2, 0, 0.5],
+    labelHeight: 2.4,
+    node: <Gangle />,
+    lines: [
+      "P-please be careful out there, the adventures can be a LOT...",
+      "Is my mask on straight? It always feels crooked to me.",
+      "I do comedy, technically. It's, um... it's not going great.",
+    ],
+  },
+  {
+    id: "zooble",
+    name: "Zooble",
+    pos: [-4.5, 0, 4.8],
+    labelHeight: 2.2,
+    node: <Zooble />,
+    lines: [
+      "Ugh, more newbies. Whatever. Have fun, I guess.",
+      "Don't let Caine rope you into anything TOO weird. Good luck with that.",
+      "I'm not built for this. Literally. Look at me.",
+    ],
+  },
+  {
+    id: "kinger",
+    name: "Kinger",
+    pos: [4.6, 0, 4.2],
+    labelHeight: 2.2,
+    node: <Kinger />,
+    lines: [
+      "Have you seen my— oh. Oh, never mind. Hello there!",
+      "In chess, the king moves just one square. I relate to that deeply.",
+      "Queenie would have liked you two. She liked most people.",
+    ],
+  },
+];
 
 function MidpointCamera({
   aRef,
@@ -34,27 +107,35 @@ function MidpointCamera({
   return null;
 }
 
-// Fires onChange only when either player crosses the interaction boundary.
-function ProximityWatcher({
+// Reports the id of the nearest interactable within range to either player,
+// firing only when the nearest target changes.
+function NearestWatcher({
   aRef,
   bRef,
-  target,
+  targets,
   radius,
   onChange,
 }: {
   aRef: MutableRefObject<Vector3>;
   bRef: MutableRefObject<Vector3>;
-  target: Vector3;
+  targets: { id: string; pos: Vector3 }[];
   radius: number;
-  onChange: (inside: boolean) => void;
+  onChange: (id: string | null) => void;
 }) {
-  const inside = useRef(false);
+  const current = useRef<string | null>(null);
   useFrame(() => {
-    const d = Math.min(aRef.current.distanceTo(target), bRef.current.distanceTo(target));
-    const now = d < radius;
-    if (now !== inside.current) {
-      inside.current = now;
-      onChange(now);
+    let bestId: string | null = null;
+    let best = radius;
+    for (const t of targets) {
+      const d = Math.min(aRef.current.distanceTo(t.pos), bRef.current.distanceTo(t.pos));
+      if (d < best) {
+        best = d;
+        bestId = t.id;
+      }
+    }
+    if (bestId !== current.current) {
+      current.current = bestId;
+      onChange(bestId);
     }
   });
   return null;
@@ -92,25 +173,39 @@ export default function HubScene() {
   const p2 = useGameStore((s) => s.p2);
   const setPhase = useGameStore((s) => s.setPhase);
   const adventuresWon = useGameStore((s) => s.adventuresWon);
+  const currentAdventure = useGameStore((s) => s.currentAdventure);
+  const rollAdventure = useGameStore((s) => s.rollAdventure);
   const lastAdventureResult = useGameStore((s) => s.lastAdventureResult);
   const clearAdventureResult = useGameStore((s) => s.clearAdventureResult);
 
   const posA = useRef(new Vector3(-1.2, 0, 3));
   const posB = useRef(new Vector3(1.2, 0, 3));
 
-  const [inRange, setInRange] = useState(false);
-  const [talking, setTalking] = useState(false);
+  const [nearId, setNearId] = useState<string | null>(null);
+  const [talkingId, setTalkingId] = useState<string | null>(null);
+  const [npcLine, setNpcLine] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
-  const inRangeRef = useRef(false);
-  const talkingRef = useRef(false);
+  const nearRef = useRef<string | null>(null);
+  const talkingRef = useRef<string | null>(null);
 
-  // One-time toast reacting to the last adventure's outcome.
+  const targets = useMemo(
+    () => [
+      { id: "caine", pos: new Vector3(...CAINE_POS) },
+      ...NPCS.map((n) => ({ id: n.id, pos: new Vector3(...n.pos) })),
+    ],
+    [],
+  );
+
+  const nearName =
+    nearId === "caine" ? "Caine" : NPCS.find((n) => n.id === nearId)?.name ?? "";
+  const talkingNpc = NPCS.find((n) => n.id === talkingId) ?? null;
+
   useEffect(() => {
     if (!lastAdventureResult) return;
     setBanner(
       lastAdventureResult === "won"
         ? "CAINE: A splendid show! The crowd goes mild!"
-        : "CAINE: Back so soon? The gumballs remain uncollected...",
+        : "CAINE: Back so soon? No matter — there's always another!",
     );
     clearAdventureResult();
     const id = window.setTimeout(() => setBanner(null), 7000);
@@ -118,35 +213,39 @@ export default function HubScene() {
   }, [lastAdventureResult, clearAdventureResult]);
 
   function closeDialogue() {
-    talkingRef.current = false;
-    setTalking(false);
+    talkingRef.current = null;
+    setTalkingId(null);
   }
 
-  function handleRangeChange(inside: boolean) {
-    inRangeRef.current = inside;
-    setInRange(inside);
-    if (!inside) closeDialogue();
-  }
-
-  function startAdventure() {
-    audio.click();
-    setPhase("adventure");
+  function handleNearChange(id: string | null) {
+    nearRef.current = id;
+    setNearId(id);
+    // Moving away from (or between) characters ends any current conversation.
+    if (talkingRef.current && talkingRef.current !== id) closeDialogue();
   }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (key === "e" && inRangeRef.current && !talkingRef.current) {
-        talkingRef.current = true;
-        setTalking(true);
+      if (key === "e" && nearRef.current && !talkingRef.current) {
+        const id = nearRef.current;
+        talkingRef.current = id;
+        setTalkingId(id);
         audio.caine();
+        if (id === "caine") {
+          rollAdventure();
+        } else {
+          const npc = NPCS.find((n) => n.id === id);
+          if (npc) setNpcLine(npc.lines[Math.floor(Math.random() * npc.lines.length)]);
+        }
       } else if (key === "escape" && talkingRef.current) {
+        audio.click();
         closeDialogue();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [rollAdventure]);
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
@@ -160,7 +259,10 @@ export default function HubScene() {
         <HubProps />
 
         {/* Caine + Bubble */}
-        <group position={[CAINE_POS.x, 0, CAINE_POS.z]} rotation={[0, faceCenter(CAINE_POS.x, CAINE_POS.z), 0]}>
+        <group
+          position={CAINE_POS}
+          rotation={[0, faceCenter(CAINE_POS[0], CAINE_POS[2]), 0]}
+        >
           <Caine />
           <Billboard position={[0, 3.2, 0]}>
             <Text
@@ -177,34 +279,29 @@ export default function HubScene() {
         </group>
         <Bubble position={[6.4, 1.6, -0.6]} />
 
-        {/* the cast, hanging around the tent */}
-        <IdleNPC position={[-3.5, 0, -5]} rotationY={faceCenter(-3.5, -5)} label="Ragatha" labelHeight={2.3}>
-          <Ragatha />
-        </IdleNPC>
-        <IdleNPC position={[3, 0, -6]} rotationY={faceCenter(3, -6)} label="Jax" labelHeight={2.9}>
-          <Jax />
-        </IdleNPC>
-        <IdleNPC position={[-6.2, 0, 0.5]} rotationY={faceCenter(-6.2, 0.5)} label="Gangle" labelHeight={2.4}>
-          <Gangle />
-        </IdleNPC>
-        <IdleNPC position={[-4.5, 0, 4.8]} rotationY={faceCenter(-4.5, 4.8)} label="Zooble" labelHeight={2.2}>
-          <Zooble />
-        </IdleNPC>
-        <IdleNPC position={[4.6, 0, 4.2]} rotationY={faceCenter(4.6, 4.2)} label="Kinger" labelHeight={2.2}>
-          <Kinger />
-        </IdleNPC>
+        {NPCS.map((n) => (
+          <IdleNPC
+            key={n.id}
+            position={n.pos}
+            rotationY={faceCenter(n.pos[0], n.pos[2])}
+            label={n.name}
+            labelHeight={n.labelHeight}
+          >
+            {n.node}
+          </IdleNPC>
+        ))}
 
         {/* players */}
         <ControlledPlayer appearance={p1} keymap={WASD} start={[-1.2, 3]} bound={BOUND} posRef={posA} />
         <ControlledPlayer appearance={p2} keymap={ARROWS} start={[1.2, 3]} bound={BOUND} posRef={posB} />
 
         <MidpointCamera aRef={posA} bRef={posB} />
-        <ProximityWatcher
+        <NearestWatcher
           aRef={posA}
           bRef={posB}
-          target={CAINE_POS}
+          targets={targets}
           radius={TALK_RADIUS}
-          onChange={handleRangeChange}
+          onChange={handleNearChange}
         />
       </Canvas>
 
@@ -253,7 +350,7 @@ export default function HubScene() {
         </div>
       )}
 
-      {!talking && (
+      {!talkingId && (
         <div
           style={{
             position: "absolute",
@@ -271,75 +368,89 @@ export default function HubScene() {
             whiteSpace: "nowrap",
           }}
         >
-          {inRange ? (
+          {nearId ? (
             <span>
-              Press <b>E</b> to talk to Caine
+              Press <b>E</b> to talk to {nearName}
             </span>
           ) : (
             <span>
-              <b>P1:</b> WASD · <b>P2:</b> Arrow keys · walk up to Caine for an adventure
+              <b>P1:</b> WASD · <b>P2:</b> Arrows · walk up to anyone and press <b>E</b>
             </span>
           )}
         </div>
       )}
 
-      {talking && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 40,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: "min(620px, 90%)",
-            padding: "20px 24px",
-            borderRadius: 14,
-            background: "#1a1030ee",
-            border: "1px solid #ffd54a66",
-            color: "white",
-            fontFamily: "system-ui, sans-serif",
-          }}
-        >
+      {/* Caine: offer a random adventure */}
+      {talkingId === "caine" && (
+        <div style={dialogueStyle("#ffd54a66")}>
           <div style={{ fontSize: 13, letterSpacing: 1, color: "#ffd54a", marginBottom: 6 }}>
             CAINE
           </div>
+          <div style={{ fontSize: 15, opacity: 0.85, marginBottom: 4 }}>
+            Today's adventure: <b>{currentAdventure.title}</b>
+          </div>
           <div style={{ fontSize: 17, lineHeight: 1.45, marginBottom: 18 }}>
-            Ladies and gentle-jesters! I present... the <em>GUMBALL GAUNTLET</em>! Scoop up
-            every last gumball before the clock runs out — and do mind the taffy spinner,
-            it has a <em>wicked</em> swing. Ready to earn your stripes?
+            {currentAdventure.pitch}
           </div>
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
             <button
-              onClick={startAdventure}
-              style={{
-                padding: "10px 18px",
-                fontSize: 14,
-                fontWeight: 600,
-                borderRadius: 8,
-                border: "none",
-                background: "#2ec4b6",
-                color: "#0a2a26",
-                cursor: "pointer",
+              onClick={() => {
+                audio.click();
+                rollAdventure();
               }}
+              style={secondaryBtn}
             >
-              Start the adventure!
+              Different one!
+            </button>
+            <button
+              onClick={() => {
+                audio.click();
+                setPhase("adventure");
+              }}
+              style={primaryBtn}
+            >
+              Let's go!
             </button>
             <button
               onClick={() => {
                 audio.click();
                 closeDialogue();
               }}
-              style={{
-                padding: "10px 18px",
-                fontSize: 14,
-                fontWeight: 600,
-                borderRadius: 8,
-                border: "none",
-                background: "#ff5a5f",
-                color: "white",
-                cursor: "pointer",
-              }}
+              style={dangerBtn}
             >
               Not yet (Esc)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cast members: flavor chatter */}
+      {talkingNpc && (
+        <div style={dialogueStyle("#9b6bff66")}>
+          <div style={{ fontSize: 13, letterSpacing: 1, color: "#c9b8ff", marginBottom: 6 }}>
+            {talkingNpc.name.toUpperCase()}
+          </div>
+          <div style={{ fontSize: 17, lineHeight: 1.45, marginBottom: 18 }}>{npcLine}</div>
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+            <button
+              onClick={() => {
+                audio.caine();
+                setNpcLine(
+                  talkingNpc.lines[Math.floor(Math.random() * talkingNpc.lines.length)],
+                );
+              }}
+              style={secondaryBtn}
+            >
+              Say more
+            </button>
+            <button
+              onClick={() => {
+                audio.click();
+                closeDialogue();
+              }}
+              style={dangerBtn}
+            >
+              Bye (Esc)
             </button>
           </div>
         </div>
@@ -347,3 +458,36 @@ export default function HubScene() {
     </div>
   );
 }
+
+function dialogueStyle(border: string): React.CSSProperties {
+  return {
+    position: "absolute",
+    bottom: 40,
+    left: "50%",
+    transform: "translateX(-50%)",
+    width: "min(620px, 90%)",
+    padding: "20px 24px",
+    borderRadius: 14,
+    background: "#1a1030ee",
+    border: `1px solid ${border}`,
+    color: "white",
+    fontFamily: "system-ui, sans-serif",
+  };
+}
+
+const baseBtn: React.CSSProperties = {
+  padding: "10px 18px",
+  fontSize: 14,
+  fontWeight: 600,
+  borderRadius: 8,
+  border: "none",
+  cursor: "pointer",
+};
+const primaryBtn: React.CSSProperties = { ...baseBtn, background: "#2ec4b6", color: "#0a2a26" };
+const secondaryBtn: React.CSSProperties = {
+  ...baseBtn,
+  background: "#ffffff1a",
+  color: "white",
+  border: "1px solid #ffffff33",
+};
+const dangerBtn: React.CSSProperties = { ...baseBtn, background: "#ff5a5f", color: "white" };

@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import type { AdventureConfig } from "../adventures";
+import { ADVENTURES, randomAdventure } from "../adventures";
 
 export type GamePhase = "creation" | "intro" | "hub" | "adventure";
 
@@ -37,9 +39,11 @@ interface GameState {
   muted: boolean;
   adventuresWon: number;
   lastAdventureResult: AdventureResult | null;
+  currentAdventure: AdventureConfig;
   setPhase: (phase: GamePhase) => void;
   updateCharacter: (id: PlayerId, partial: Partial<CharacterAppearance>) => void;
   setMuted: (muted: boolean) => void;
+  rollAdventure: () => void;
   finishAdventure: (result: AdventureResult) => void;
   clearAdventureResult: () => void;
 }
@@ -75,10 +79,12 @@ export const useGameStore = create<GameState>((set) => ({
   muted: false,
   adventuresWon: 0,
   lastAdventureResult: null,
+  currentAdventure: ADVENTURES[0],
   setPhase: (phase) => set({ phase }),
   updateCharacter: (id, partial) =>
     set((state) => ({ [id]: { ...state[id], ...partial } }) as Partial<GameState>),
   setMuted: (muted) => set({ muted }),
+  rollAdventure: () => set({ currentAdventure: randomAdventure() }),
   finishAdventure: (result) =>
     set((state) => ({
       lastAdventureResult: result,
