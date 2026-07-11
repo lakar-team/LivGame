@@ -3,7 +3,13 @@ import type { MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import type { Group } from "three";
-import type { CharacterAppearance, FaceId, HatId, OutfitId } from "../state/gameStore";
+import type {
+  CharacterAppearance,
+  FaceId,
+  HairId,
+  HatId,
+  OutfitId,
+} from "../state/gameStore";
 
 // Fully articulated, customizable player avatar built from primitives:
 // swinging arms/legs (walk cycle driven by speedRef), swappable hats, outfits
@@ -108,6 +114,168 @@ function Hat({ hat, primary, accent }: { hat: HatId; primary: string; accent: st
         <sphereGeometry args={[0.07, 12, 12]} />
         <meshStandardMaterial color={accent} />
       </mesh>
+    </group>
+  );
+}
+
+function Hair({ hair, color }: { hair: HairId; color: string }) {
+  if (hair === "bald") return null;
+
+  // Skull-cap dome that sits above the brow (front rim clears the eyes).
+  const cap = (
+    <mesh position={[0, 1.64, -0.01]} castShadow>
+      <sphereGeometry args={[0.3, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.46]} />
+      <meshStandardMaterial color={color} />
+    </mesh>
+  );
+  const mat = <meshStandardMaterial color={color} />;
+
+  if (hair === "short") {
+    return (
+      <group>
+        {cap}
+        {/* nape */}
+        <mesh position={[0, 1.5, -0.17]} castShadow>
+          <sphereGeometry args={[0.19, 16, 14]} />
+          {mat}
+        </mesh>
+      </group>
+    );
+  }
+
+  if (hair === "long") {
+    return (
+      <group>
+        {cap}
+        {/* back sheet + rounded tips */}
+        <mesh position={[0, 1.24, -0.2]} castShadow>
+          <boxGeometry args={[0.46, 0.92, 0.13]} />
+          {mat}
+        </mesh>
+        <mesh position={[0, 0.78, -0.2]} scale={[1, 0.55, 0.6]}>
+          <sphereGeometry args={[0.24, 16, 12]} />
+          {mat}
+        </mesh>
+        {/* side strands framing the face */}
+        <mesh position={[-0.26, 1.34, 0.04]} rotation={[0, 0, 0.1]} castShadow>
+          <capsuleGeometry args={[0.075, 0.52, 4, 8]} />
+          {mat}
+        </mesh>
+        <mesh position={[0.26, 1.34, 0.04]} rotation={[0, 0, -0.1]} castShadow>
+          <capsuleGeometry args={[0.075, 0.52, 4, 8]} />
+          {mat}
+        </mesh>
+      </group>
+    );
+  }
+
+  if (hair === "ponytail") {
+    return (
+      <group>
+        {cap}
+        <mesh position={[0, 1.5, -0.17]} castShadow>
+          <sphereGeometry args={[0.17, 14, 12]} />
+          {mat}
+        </mesh>
+        {/* tie */}
+        <mesh position={[0, 1.64, -0.27]}>
+          <sphereGeometry args={[0.08, 12, 12]} />
+          {mat}
+        </mesh>
+        {/* tail */}
+        <mesh position={[0, 1.32, -0.36]} rotation={[-0.35, 0, 0]} castShadow>
+          <capsuleGeometry args={[0.09, 0.5, 4, 8]} />
+          {mat}
+        </mesh>
+        <mesh position={[0, 1.02, -0.45]}>
+          <coneGeometry args={[0.09, 0.24, 10]} />
+          {mat}
+        </mesh>
+      </group>
+    );
+  }
+
+  if (hair === "bun") {
+    return (
+      <group>
+        {cap}
+        <mesh position={[0, 1.5, -0.16]} castShadow>
+          <sphereGeometry args={[0.18, 14, 12]} />
+          {mat}
+        </mesh>
+        {/* top bun */}
+        <mesh position={[0, 1.95, -0.06]} castShadow>
+          <sphereGeometry args={[0.15, 16, 16]} />
+          {mat}
+        </mesh>
+        <mesh position={[0, 1.95, -0.06]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.16, 0.03, 8, 18]} />
+          <meshStandardMaterial color={color} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (hair === "afro") {
+    const puffs: [number, number, number, number][] = [
+      [0, 1.86, -0.02, 0.3],
+      [-0.24, 1.78, 0.0, 0.21],
+      [0.24, 1.78, 0.0, 0.21],
+      [0, 1.76, -0.24, 0.24],
+      [0, 1.82, 0.16, 0.18],
+      [-0.2, 1.72, -0.16, 0.18],
+      [0.2, 1.72, -0.16, 0.18],
+    ];
+    return (
+      <group>
+        {puffs.map(([x, y, z, r], i) => (
+          <mesh key={i} position={[x, y, z]} castShadow>
+            <sphereGeometry args={[r, 14, 14]} />
+            {mat}
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+
+  if (hair === "mohawk") {
+    const crest = [-0.16, -0.05, 0.06, 0.17];
+    return (
+      <group>
+        {/* base strip */}
+        <mesh position={[0, 1.84, -0.01]} castShadow>
+          <boxGeometry args={[0.1, 0.14, 0.5]} />
+          {mat}
+        </mesh>
+        {crest.map((z, i) => (
+          <mesh key={i} position={[0, 1.98, z]} castShadow>
+            <coneGeometry args={[0.07, 0.34 - Math.abs(z) * 0.3, 8]} />
+            {mat}
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+
+  // spiky
+  const spikes: [number, number, number, number, number][] = [
+    [0, 2.0, 0.02, 0, 0],
+    [-0.16, 1.92, 0.02, 0, 0.5],
+    [0.16, 1.92, 0.02, 0, -0.5],
+    [0, 1.92, -0.18, 0.5, 0],
+    [0, 1.94, 0.18, -0.5, 0],
+    [-0.14, 1.9, -0.14, 0.3, 0.4],
+    [0.14, 1.9, -0.14, 0.3, -0.4],
+  ];
+  return (
+    <group>
+      {cap}
+      {spikes.map(([x, y, z, rx, rz], i) => (
+        <mesh key={i} position={[x, y, z]} rotation={[rx, 0, rz]} castShadow>
+          <coneGeometry args={[0.06, 0.26, 8]} />
+          {mat}
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -320,7 +488,8 @@ function legColors(outfit: OutfitId, primary: string, accent: string, head: stri
 }
 
 export default function PlayerModel({ appearance, showName = false, speedRef }: PlayerModelProps) {
-  const { name, headColor, primaryColor, accentColor, hat, outfit, face } = appearance;
+  const { name, headColor, primaryColor, accentColor, hair, hairColor, hat, outfit, face } =
+    appearance;
   const legL = useRef<Group>(null);
   const legR = useRef<Group>(null);
   const armL = useRef<Group>(null);
@@ -394,6 +563,7 @@ export default function PlayerModel({ appearance, showName = false, speedRef }: 
         <sphereGeometry args={[0.27, 24, 24]} />
         <meshStandardMaterial color={headColor} />
       </mesh>
+      <Hair hair={hair} color={hairColor} />
       <Face face={face} />
       <Hat hat={hat} primary={primaryColor} accent={accentColor} />
 

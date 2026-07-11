@@ -3,11 +3,34 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import PlayerModel from "../components/PlayerModel";
 import { useGameStore } from "../state/gameStore";
-import type { FaceId, HatId, OutfitId, PlayerId } from "../state/gameStore";
+import type { FaceId, HairId, HatId, OutfitId, PlayerId } from "../state/gameStore";
 import { audio } from "../audio/AudioEngine";
 
 const HEAD_COLORS = ["#f2c9a1", "#c68642", "#8d5524", "#ffe0bd", "#7bdff2", "#b07fe0"];
 const BODY_COLORS = ["#ff5a5f", "#2ec4b6", "#5c6bc0", "#ffb703", "#8338ec", "#ef476f"];
+const HAIR_COLORS = [
+  "#1a1a1a",
+  "#3b2412",
+  "#6b4423",
+  "#a86b32",
+  "#d9a441",
+  "#c8422e",
+  "#d9d9d9",
+  "#5c6bc0",
+  "#ef476f",
+  "#57cc7a",
+];
+
+const HAIRS: { id: HairId; label: string }[] = [
+  { id: "bald", label: "Bald" },
+  { id: "short", label: "Short" },
+  { id: "long", label: "Long" },
+  { id: "ponytail", label: "Ponytail" },
+  { id: "bun", label: "Bun" },
+  { id: "afro", label: "Afro" },
+  { id: "mohawk", label: "Mohawk" },
+  { id: "spiky", label: "Spiky" },
+];
 
 const HATS: { id: HatId; label: string }[] = [
   { id: "none", label: "None" },
@@ -241,6 +264,18 @@ export default function CharacterCreation() {
           selected={active.accentColor}
           onSelect={(c) => updateCharacter(tab, { accentColor: c })}
           label="Accent color"
+        />
+        <OptionRow
+          options={HAIRS}
+          selected={active.hair}
+          onSelect={(id) => updateCharacter(tab, { hair: id })}
+          label="Hair"
+        />
+        <Swatches
+          colors={HAIR_COLORS}
+          selected={active.hairColor}
+          onSelect={(c) => updateCharacter(tab, { hairColor: c })}
+          label="Hair color"
         />
         <OptionRow
           options={OUTFITS}
