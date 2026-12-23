@@ -24,7 +24,7 @@ Cloudflare Pages via GitHub auto-deploy from
 ## Site structure
 
 The site is a lobby of games (see README "Site layout"): `/` lobby, `/circus/`
-Livgame, `/demon-hunter/` a plain-HTML game from `lakar-team/demon_hunter`,
+Livgame, `/longshot/` a sniper game in `src/longshot/`, `/demon-hunter/` a plain-HTML game from `lakar-team/demon_hunter`,
 each with its own URL, a `src/games/<slug>/game.json` + cover, and the shared
 `public/hub.js` (back button + anonymous heartbeat). Visitor counts use
 Pages Functions + a D1 database (`functions/api/`, `schema.sql`).

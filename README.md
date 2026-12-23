@@ -28,6 +28,7 @@ here**, it corrupts `node_modules`. Use the build wrapper instead. See
 | `/` | Lobby with one cover card per game, plus "N here right now" | `index.html`, `src/lobby/` |
 | `/circus/` | Livgame (React + three.js) | `circus/index.html` → `src/` |
 | `/demon-hunter/` | Demon Hunter: Void Slayer (single HTML file) | `public/demon-hunter/index.html` |
+| `/longshot/` | Longshot, a sniper game (TypeScript + three.js, no assets) | `longshot/index.html` → `src/longshot/` |
 | `/stats/` | Private visitor numbers (needs the stats key) | `public/stats/index.html` |
 
 Every game page loads `/hub.js`, which adds a **← All games** button (and an **Esc** prompt to leave) and sends an anonymous heartbeat for the visitor counts.

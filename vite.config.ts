@@ -28,8 +28,8 @@ export default defineConfig({
     fs: { strict: false },
   },
   build: {
-    // Two pages: the lobby at / and the Livgame app at /circus/. Other games are plain folders under public/.
-    rollupOptions: { input: { main: "index.html", circus: "circus/index.html" } },
+    // Built pages: the lobby at /, Livgame at /circus/ and Longshot at /longshot/. Other games are plain folders under public/.
+    rollupOptions: { input: { main: "index.html", circus: "circus/index.html", longshot: "longshot/index.html" } },
     // three.js is large; raise the default warning limit.
     chunkSizeWarningLimit: 1600,
   },
