@@ -62,8 +62,7 @@ function start() {
   sound.unlock(); show(`<div class="card"><h2>Getting into position…</h2></div>`);
   const i = cur, l = LEVELS[i], here = ++startId;
   const go = () => { if (here !== startId) return; game.load(l); tipI = 0; tipT = 0; $("marks").innerHTML = ""; marks.clear(); game.phase = "play"; sound.ambience(l.ambience); resume(); };
-  if (!l.models) { setTimeout(go, 40); return; }
-  loadModels().then(() => setTimeout(go, 40), () => { if (here === startId) show(`<div class="card"><h2>That didn't load</h2><p>The models for this job could not be downloaded. Check your connection and try again.</p><div class="row"><button class="go" data-act="start">Try again</button><button class="alt" data-act="menu">All jobs</button></div></div>`); });
+  loadModels(l.models).then(() => setTimeout(go, 40), () => { if (here === startId) show(`<div class="card"><h2>That didn't load</h2><p>The models for this job could not be downloaded. Check your connection and try again.</p><div class="row"><button class="go" data-act="start">Try again</button><button class="alt" data-act="menu">All jobs</button></div></div>`); });
 }
 function resume() { mode = "play"; screen.hidden = true; hud.hidden = false; $("touch").hidden = !touch; msg.className = ""; lock(); view.focus?.(); }
 function pause() { if (mode !== "play") return; mode = "pause"; game.holding = false; game.ducking = false; unlock(); const l = LEVELS[cur]; show(`<div class="card"><h2>Paused</h2><ul>${l.intel.map(x => `<li>${x}</li>`).join("")}</ul><p>${l.challenge}${l.challengeHint ? `. ${l.challengeHint}.` : ""}</p><div class="row"><button class="go" data-act="resume">Keep going</button><button class="alt" data-act="start">Restart</button><button class="alt" data-act="menu">All jobs</button><button class="alt" data-act="mute">${sound.muted ? "Turn sound on" : "Turn sound off"}</button></div></div>`, true); }

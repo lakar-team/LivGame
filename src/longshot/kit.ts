@@ -28,7 +28,19 @@ export class Parts {
   geometry() { return mergeGeometries(this.list, false)!; }
 }
 
-export const matStd = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02 });
+/** Faint wear on flat colours, so large plain faces don't look like plastic. */
+const grain = (m: THREE.MeshStandardMaterial) => {
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrain;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGrain = position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vGrain;
+float gh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float gn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= .84 + .2*gn(vGrain*.55+7.) + .12*gn(vGrain*3.1+3.);");
+  };
+  return m;
+};
+export const matStd = grain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02 }));
 export const matStdDouble = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
 export const matGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 
@@ -68,8 +80,7 @@ export class Mover {
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, o: BoxOpt = {}) {
     (o.glow ? this.glow : this.parts).at(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z, 0, o.yaw ?? 0, 0);
     if (o.solid === false) return null;
-    const p = this.group.position, b = this.w.collider(p.x + x, p.y + y, p.z + z, w, h, d, o);
-    this.boxes.push({ b, ox: x, oy: y + h / 2, oz: z }); return b;
+    return this.solid(x, y, z, w, h, d, o);
   }
   finish() {
     if (!this.parts.empty) { const m = new THREE.Mesh(this.parts.geometry(), matStd); m.castShadow = m.receiveShadow = true; this.group.add(m); }
@@ -86,6 +97,8 @@ export class Mover {
 
 export class World {
   scene = new THREE.Scene(); boxes: Box[] = []; movers: Mover[] = [];
+  /** While true, box, cyl, ball and beam draw nothing and only leave their colliders, because a model shows the thing. */
+  ghost = false; private halos: number[] = [];
   parts = new Parts(); glow = new Parts(); water: number | null = null; groundY = 0;
   sun = new THREE.DirectionalLight(0xffffff, 2); hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   updaters: ((dt: number, t: number) => void)[] = [];
@@ -98,19 +111,19 @@ export class World {
   }
   /** Box with its base at y. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, o: BoxOpt = {}) {
-    (o.glow ? this.glow : this.parts).at(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z, 0, o.yaw ?? 0, 0);
+    if (!this.ghost) (o.glow ? this.glow : this.parts).at(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z, 0, o.yaw ?? 0, 0);
     return o.solid === false ? null : this.collider(x, y, z, w, h, d, o);
   }
   cyl(x: number, y: number, z: number, rt: number, rb: number, h: number, color: number, o: BoxOpt & { seg?: number } = {}) {
-    (o.glow ? this.glow : this.parts).at(new THREE.CylinderGeometry(rt, rb, h, o.seg ?? 14), color, x, y + h / 2, z);
+    if (!this.ghost) (o.glow ? this.glow : this.parts).at(new THREE.CylinderGeometry(rt, rb, h, o.seg ?? 14), color, x, y + h / 2, z);
     const r = Math.max(rt, rb) * 0.86;
     return o.solid === false ? null : this.collider(x, y, z, r * 2, h, r * 2, o);
   }
   ball(x: number, y: number, z: number, r: number, color: number, o: { glow?: boolean; sy?: number; sx?: number; ico?: boolean } = {}) {
-    (o.glow ? this.glow : this.parts).at(o.ico ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 14, 10), color, x, y, z, 0, 0, 0, o.sx ?? 1, o.sy ?? 1, 1);
+    if (!this.ghost) (o.glow ? this.glow : this.parts).at(o.ico ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 14, 10), color, x, y, z, 0, 0, 0, o.sx ?? 1, o.sy ?? 1, 1);
   }
   beam(a: [number, number, number], b: [number, number, number], r: number, color: number, glow = false) {
-    const A = v3(...a), B = v3(...b), d = B.clone().sub(A), len = d.length();
+    if (this.ghost) return; const A = v3(...a), B = v3(...b), d = B.clone().sub(A), len = d.length();
     const m = new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.normalize()), v3(1, 1, 1));
     (glow ? this.glow : this.parts).add(new THREE.CylinderGeometry(r, r, len, 6), color, m);
   }
@@ -120,6 +133,14 @@ export class World {
     const b = this.collider(x, y, z, w, h, d, { kind: "glass" }); b.glass = true; b.mesh = m; b.noBody = true;
     b.onHit = p => { b.dead = true; m.visible = false; onBreak?.(p); };
     return b;
+  }
+  /** Soft glow around a lamp. */
+  halo(x: number, y: number, z: number, size: number, color: number, strength = 0.5) { const c = new THREE.Color(color); this.halos.push(x, y, z, size, c.r * strength, c.g * strength, c.b * strength); }
+  private drawHalos() {
+    const n = this.halos.length / 7; if (!n) return; const g = new THREE.InstancedBufferGeometry(), a = new THREE.InstancedInterleavedBuffer(new Float32Array(this.halos), 7); g.instanceCount = n;
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute("at", new THREE.InterleavedBufferAttribute(a, 4, 0)); g.setAttribute("tint", new THREE.InterleavedBufferAttribute(a, 3, 4));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "attribute vec4 at; attribute vec3 tint; varying vec2 u; varying vec3 k; void main(){ u=position.xy; k=tint; vec4 p=modelViewMatrix*vec4(at.xyz,1.); p.xy+=position.xy*at.w; p.z+=at.w*.3; gl_Position=projectionMatrix*p; }", fragmentShader: "varying vec2 u; varying vec3 k; void main(){ float f=max(0.,1.-length(u)); gl_FragColor=vec4(k*f*f,1.); }" }));
+    m.frustumCulled = false; m.renderOrder = 5; this.scene.add(m);
   }
   mover(x: number, y: number, z: number) { const m = new Mover(this, x, y, z); this.movers.push(m); return m; }
 
@@ -218,7 +239,7 @@ export class World {
     if (!this.parts.empty) { const m = new THREE.Mesh(this.parts.geometry(), matStd); m.castShadow = m.receiveShadow = true; this.scene.add(m); }
     if (!this.glow.empty) this.scene.add(new THREE.Mesh(this.glow.geometry(), matGlow));
     for (const t of this.towers.values()) { const m = new THREE.Mesh(mergeGeometries(t.geos, false)!, t.mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); }
-    this.movers.forEach(m => m.finish());
+    this.movers.forEach(m => m.finish()); this.drawHalos();
   }
   /** First solid thing on the segment (glass is skipped). */
   blocked(a: V3, b: V3) { for (const k of this.boxes) if (!k.dead && !k.glass && segBox(a, b, k)) return true; return false; }

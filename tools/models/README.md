@@ -3,13 +3,16 @@
 `public/models/*.glb` are built by these scripts with Blender's Python module (`pip install bpy`), then packed:
 
 ```
-python people.py  <"Ultimate Modular Men" .glb folder> people_raw.glb
-python harbour.py harbour_raw.glb <"Ultimate Buildings Pack" .glb folder>
-npx @gltf-transform/cli weld people_raw.glb w.glb && npx @gltf-transform/cli quantize w.glb people.glb      # same for harbour
+python people.py quaternius_folder people_raw.glb            # folder holding modular_men/ and modular_women/
+python props.py  out_folder quaternius_folder [pack ...]  # writes <pack>_raw.glb; packs: common harbour town home abbey rail ruins
+npx @gltf-transform/cli weld X_raw.glb w.glb && npx @gltf-transform/cli quantize w.glb X.glb      # for each file
 ```
 
-- **People and town houses**: [Quaternius](https://quaternius.com), CC0 (public domain). Taken from the copy in
-  `trebeljahr/quaternius-showcase`. The beanie and coat tails are ours.
-- **Everything else** (rifle, crane, containers, boat, vehicles, sheds, small props) is modelled by `harbour.py`.
+- **People, furniture, trees, rocks, town houses, street lamps**: [Quaternius](https://quaternius.com), CC0 (public domain).
+  Taken from `public/glb` in `trebeljahr/quaternius-showcase`.
+- **Everything else** (rifles and other held things, hats, scarves, robes, harbour, monastery, train and viaduct, ruins,
+  tram, cars, bar, mountains) is modelled by the scripts. `kit.py` holds the shared modelling helpers.
 
-A level opts in with `models: true`, and a person with `model: true` in their look. Longshot opened with `?all` unlocks every job, for testing.
+Every level loads `people` and `common`, plus the packs it lists in `models`. Models are only for show: what a bullet can
+hit is set by the boxes in `src/longshot/levels.ts` (`World.ghost` leaves the boxes and draws nothing), so if you move or
+resize something in a model, move its boxes too. Longshot opened with `?all` unlocks every job, for testing.
