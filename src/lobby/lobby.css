@@ -4,8 +4,13 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"Sego
 .top{max-width:1080px;margin:0 auto;padding:40px 16px 8px}
 .top h1{margin:0;font-size:clamp(28px,5vw,40px);letter-spacing:-.02em}
 .sub{margin:4px 0 0;color:var(--dim)}
-.now{margin:10px 0 0;font-size:14px;color:var(--dim)}
-.now b{color:#6df0a6}
+.now{margin:12px 0 0;font-size:15px;color:var(--dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.now b{color:var(--fg);font-variant-numeric:tabular-nums}
+.now .dot{width:9px;height:9px;border-radius:50%;background:#6df0a6;box-shadow:0 0 8px #6df0a6}
+.now .sep{opacity:.5}
+.where{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 8px}
+.where span{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.where b{color:var(--fg);font-variant-numeric:tabular-nums;margin-left:4px}
 .grid{max-width:1080px;margin:0 auto;padding:20px 16px 12px;display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}
 a.card:hover,a.card:focus-visible{transform:translateY(-3px);border-color:var(--accent);outline:0}
@@ -19,4 +24,4 @@ a.card:hover,a.card:focus-visible{transform:translateY(-3px);border-color:var(--
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tags span{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
 .card.soon{opacity:.55}
-.foot{max-width:1080px;margin:0 auto;padding:26px 16px 40px;color:var(--dim);font-size:12px}
+.grid{padding-bottom:48px}

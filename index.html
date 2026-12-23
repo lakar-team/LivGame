@@ -11,10 +11,10 @@
     <header class="top">
       <h1 id="site-name">Livgame Arcade</h1>
       <p class="sub">Small browser games. Pick one and play.</p>
-      <p class="now" id="now" hidden></p>
+      <p class="now" id="now"><span class="dot"></span><b id="n-now">–</b> here now <span class="sep">·</span> <b id="n-total">–</b> visitors</p>
+      <div class="where" id="where" hidden></div>
     </header>
     <main id="grid" class="grid" aria-live="polite"></main>
-    <footer class="foot">Visits are counted anonymously (a random id in your browser, no personal data).</footer>
     <script type="module" src="/src/lobby/main.ts"></script>
     <script src="/hub.js" data-game="lobby" defer></script>
   </body>

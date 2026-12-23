@@ -16,8 +16,8 @@ function load(){fetch("/api/stats?key="+encodeURIComponent(key),{cache:"no-store
  if(!d.unique){f.hidden=false;out.innerHTML="<p class='dim'>Playing now: <b>"+d.live.total+"</b></p>";return}
  f.hidden=true;try{sessionStorage.setItem("lg_key",key)}catch(e){}
  var u=d.unique,g=Object.keys(d.live.games).map(function(x){return x+": "+d.live.games[x]}).join(", ")||"nobody";
- out.innerHTML="<div class='big'><div><b>"+d.live.total+"</b>here now</div><div><b>"+u.allTime+"</b>unique visitors, all time</div><div><b>"+u.newToday+"</b>new today</div></div>"+
+ out.innerHTML="<div class='big'><div><b>"+d.live.total+"</b>here now</div><div><b>"+d.visitors.total+"</b>unique visitors, all time</div><div><b>"+u.newToday+"</b>new today</div></div>"+
  "<p class='dim'>Right now: "+esc(g)+"</p><h2>By page (unique visitors)</h2><table>"+u.perGame.map(function(r){return"<tr><td>"+esc(r.game)+"</td><td>"+r.n+"</td></tr>"}).join("")+"</table>"+
- "<h2>Last 14 days (unique per day)</h2><table>"+u.daily.map(function(r){return"<tr><td>"+esc(r.day)+"</td><td>"+r.n+"</td></tr>"}).join("")+"</table>"});}
+ "<h2>By country (unique visitors)</h2><table>"+d.visitors.countries.map(function(r){return"<tr><td>"+esc(r.country)+"</td><td>"+r.n+"</td></tr>"}).join("")+"</table><h2>Last 14 days (unique per day)</h2><table>"+u.daily.map(function(r){return"<tr><td>"+esc(r.day)+"</td><td>"+r.n+"</td></tr>"}).join("")+"</table>"});}
 f.onsubmit=function(e){e.preventDefault();key=k.value;load()};load();setInterval(load,20000);
 </script></body></html>
