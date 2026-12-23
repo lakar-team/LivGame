@@ -16,8 +16,8 @@ const coldOpen: Level = {
   story: "A smuggler is walking the quay before the port wakes up. He won't be alone, so be sure it's him.",
   intel: ["Red beanie, black coat", "Carries a steel case", "Dock workers wear hi-vis. One of them owns a red beanie too"],
   challenge: "Dead weight: drop the crane's load on him", challengeHint: "Shoot the hook",
-  targetsLine: "Red beanie, black coat, steel case", perch: [0, 24, 0], look: [2, 4, -138], arc: [0.42, 0.24], wind: 1.8, windGust: 0.8, zero: 150, ambience: "sea", mags: 3, models: ["harbour", "town"], parapet: 0x6d6a66,
-  tips: ["Right-click (or SCOPE) to look through the scope. Scroll to zoom.", "Hold Shift to steady your breath, then click to fire.", "The dial on the right is your ZERO. Turn it with Q and E until it matches the distance.", "The gauge at the top is the wind. Hold your breath and an orange mark shows where it will push the bullet.", "Head: dead at once. Body: wounded, and wounded men run, crawl and shout."],
+  targetsLine: "Red beanie, black coat, steel case", perch: [0, 24, 0], look: [2, 4, -138], arc: [0.42, 0.24], wind: 1.8, windGust: 0.8, ambience: "sea", mags: 3, models: ["harbour", "town"], parapet: 0x6d6a66,
+  tips: ["Right-click (or SCOPE) to look through the scope. Scroll to zoom.", "Hold Shift to steady your breath, then click to fire.", "Bullets fall. Tip of the red chevron: 100 m. The lines below it are 200, 300, 400 m and so on. Put the line for his distance on him; the green arrow marks it.", "The gauge at the top is the wind. Hold your breath and an orange mark shows where the bullet will land.", "Head: dead at once. Body: wounded, and wounded men run, crawl and shout."],
   won3: g => g.stats.envKills > 0,
   build(g) {
     const w = g.w, r = seeded(11);
@@ -77,7 +77,7 @@ const soiree: Level = {
   story: "The arms broker never appears in photographs, so all we have is a description from a waiter. Several guests match part of it. Only one matches all of it.",
   intel: ["White dinner jacket", "Grey hair, and no glasses", "Red scarf", "Two bodyguards in black watch the roof"],
   challenge: "The short way down: send him off the roof", challengeHint: "He likes the view from the rail",
-  targetsLine: "White jacket, grey hair, no glasses, red scarf", perch: [0, 74, 0], look: [0, 61, -186], arc: [0.3, 0.2], wind: 0, zero: 200, ambience: "party", mags: 2, parapet: 0x3a3d45, raiseTime: 3.2,
+  targetsLine: "White jacket, grey hair, no glasses, red scarf", perch: [0, 74, 0], look: [0, 61, -186], arc: [0.3, 0.2], wind: 0, ambience: "party", mags: 2, parapet: 0x3a3d45, raiseTime: 3.2,
   won3: g => g.targets.some(n => n.seenBody && n.dead),
   build(g) {
     const w = g.w, r = seeded(5), Y = 60, Z = -190;
@@ -130,7 +130,7 @@ const rearWindow: Level = {
   id: "windows", models: ["town", "home"], name: "Rear Window", place: "Apartment block, 21:30", hook: "Twenty windows, four killers.",
   story: "A cell of four is hiding among ordinary tenants. They have no uniform, so judge them by what they are doing. They check in with each other by radio, and if one doesn't answer, the rest vanish.",
   intel: ["One is cleaning a rifle", "One watches the street with binoculars", "Two share a room with a map on the wall: one on the radio, one with a pistol", "A camera, a frying pan or a guitar is not a weapon"],
-  challenge: "Lights out: all four with headshots", targetsLine: "Rifle cleaner, lookout, radio man, gunman", perch: [0, 15, 0], look: [0, 9.4, -150], arc: [0.2, 0.13], wind: 0, zero: 150, ambience: "city", mags: 2, parapet: 0x4b3b34, raiseTime: 3.4, shock: 2.8,
+  challenge: "Lights out: all four with headshots", targetsLine: "Rifle cleaner, lookout, radio man, gunman", perch: [0, 15, 0], look: [0, 9.4, -150], arc: [0.2, 0.13], wind: 0, ambience: "city", mags: 2, parapet: 0x4b3b34, raiseTime: 3.4, shock: 2.8,
   won3: g => g.stats.heads >= 4,
   build(g) {
     const w = g.w, r = seeded(21), Z = -150, RW = 5.2, RH = 3.3, D = 5, COLS = 5, ROWS = 4, BR = 0x6d3f33;
@@ -201,9 +201,9 @@ const rearWindow: Level = {
 /* ================= 4. For Whom the Bell Tolls ================= */
 const bell: Level = {
   id: "bell", models: ["abbey"], name: "For Whom the Bell Tolls", place: "Mountain monastery, 07:00", hook: "Your rifle is loud. The bell is louder.",
-  story: "A warlord and his three lieutenants have taken over a monastery. The suppressor is gone, and the valley carries every sound. Fire only while the bell is ringing.",
-  intel: ["Four targets, all in black berets", "Soldiers in helmets guard them: the first head shot only knocks the helmet off", "The monks in brown robes are hostages. They won't give you away", "It is a long shot with wind. Watch the gauge, and hold your breath to see the drift"],
-  challenge: "Perfect cover: every shot under the bell", targetsLine: "Black berets", perch: [0, 72, 0], look: [0, 44, -372], arc: [0.17, 0.11], loud: true, wind: 3.2, windGust: 1.3, zero: 350, ambience: "wind", mags: 4, parapet: 0x8a8a88, raiseTime: 7, shock: 6.5, sight: 15, guardAim: 0.16,
+  story: "A warlord and his three lieutenants have taken over a monastery. The suppressor is gone, and the valley carries every sound. Fire only while the bell is ringing: 16 seconds at a time.",
+  intel: ["Four targets, all in black berets", "Soldiers in helmets guard them: the first head shot only knocks the helmet off", "The monks in brown robes are hostages. They won't give you away", "One shot outside the bell only puts them on guard. A second one gives you away", "Scare a target and he runs indoors. He comes back out after a while"],
+  challenge: "Perfect cover: every shot under the bell", targetsLine: "Black berets", perch: [0, 66, -92], look: [0, 40, -372], arc: [0.22, 0.14], loud: true, wind: 2.2, windGust: 0.5, ambience: "wind", mags: 4, parapet: 0x8a8a88, raiseTime: 9, shock: 8, sight: 9, regroup: 9, guardAim: 0.12,
   won3: g => g.stats.heardShots === 0,
   build(g) {
     const w = g.w, r = seeded(33), Z = -372, S = new Stock(); w.groundY = -40;
@@ -220,7 +220,7 @@ const bell: Level = {
     for (let i = 0; i < 10; i++) { w.box(2, 32 + i * 0.4, Z - 3.6 - i * 0.26, 4, 0.4, 3 - i * 0.2, 0xc9baa0); w.box(-6, 36 + i * 0.4, Z - 12.4 - i * 0.26, 3, 0.4, 3 - i * 0.2, 0xc9baa0); }
     // bell tower with a swinging bell
     const tx = 4, tz = Z - 19; w.box(tx, 36, tz, 6, 13, 6, 0xd8cbb2); for (const s of [-1, 1]) for (const t of [-1, 1]) w.box(tx + s * 2.6, 49, tz + t * 2.6, 0.8, 4.6, 0.8, 0xd8cbb2); w.box(tx, 53.6, tz, 6.8, 0.6, 6.8, ST);
-    const b = new THREE.Group(), bm = modelMesh("bell"); bm.position.y = -2.45; bm.scale.setScalar(0.88); b.add(bm); b.position.set(tx, 53.2, tz); w.scene.add(b); g.vars.bell = 9; g.vars.toll = 0; g.w.updaters.push(() => { b.rotation.z = Math.sin(g.vars.swing ?? 0) * 0.62 * (g.vars.amp ?? 0); });
+    const b = new THREE.Group(), bm = modelMesh("bell"); bm.position.y = -2.45; bm.scale.setScalar(0.88); b.add(bm); b.position.set(tx, 53.2, tz); w.scene.add(b); g.vars.bell = 5; g.vars.toll = 0; g.w.updaters.push(() => { b.rotation.z = Math.sin(g.vars.swing ?? 0) * 0.62 * (g.vars.amp ?? 0); });
     for (let i = 0; i < (w.lowPower ? 30 : 60); i++) { const a = r() * 6.28, u = r() * 0.8, d = 74 * (1 - 0.32 * u ** 0.8) * 0.96; S.put(i % 2 ? "pine_a" : "pine_b", Math.cos(a) * d, -42 + u * 71 - 1, Z - 8 + Math.sin(a) * d * 0.66, r() * 6, 0xdfe8e0, 8 + r() * 6); }
     for (const [x, z] of [[-29, 8], [-19, 2.6], [-11, 1], [9, 1.5], [15.5, 3], [28, 4], [30.5, 9]]) S.put("olive", x, 32, Z + z, r() * 6, 0xf0f4d0, 0.8 + r() * 0.35);
     for (const [x, y, z] of [[-27.6, 36, -10.6], [-22.4, 36, -10.6], [12.6, 36, -11.4], [19.4, 36, -11.4], [-24.4, 40, -20.6], [-19.6, 40, -20.6], [1.4, 36, -15.6], [6.6, 36, -15.6], [-5, 32, 12.6], [-2, 32, 12.6]]) S.put("pot", x, y, Z + z, r() * 6, 0xffffff, 0.85); for (const [x, y, z] of [[9.5, 32, 3], [-24, 36, -10.4], [-17, 40, -20.4]]) S.put("bench", x, y, Z + z);
@@ -228,7 +228,7 @@ const bell: Level = {
     for (const [x, y, z] of [[-14, 32, Z + 5], [-13, 32, Z + 5.4], [23, 32, Z + 7], [24.2, 32, Z + 7.5], [23.6, 33, Z + 7.2]]) { S.put("ammo", x, y, z, x, 0xffffff, [1, 1.55, 1.4]); w.collider(x, y, z, 1, 1, 1, { kind: "wood", yaw: x }); }
     w.ghost = false; S.addTo(w.scene);
     const be = { style: "jacket" as const, top: 0x46502f, shirt: 0x2c3320, pants: 0x3a4228, shoes: 0x120e0b, hat: "beret" as const, hatColor: 0x121214 }, so = { style: "jacket" as const, top: 0x6a7048, shirt: 0x46502f, pants: 0x59603d, hat: "helmet" as const, hatColor: 0x4a5236 };
-    g.npc({ role: "target", name: "The Warlord", look: { ...be, skin: SKIN[1], beard: 0x3b2618, hair: 0x3b2618, glasses: true, armband: 0xb3151f, style: "coat" }, at: [16, 36, Z - 8.6], steps: [{ at: [16, 36, Z - 8.6], face: 0, do: "idle", for: 10 }, { at: [9, 36, Z - 8.4], face: 0.2, do: "smoke", item: "cig", for: 12 }, { at: [22, 36, Z - 8.6], face: -0.4, do: "binoc", item: "binoc", for: 10 }], exit: [[27, 36, Z - 9], [31, 36, Z - 11], [31, 36, Z - 19]] });
+    g.npc({ role: "target", name: "The Warlord", look: { ...be, skin: SKIN[1], beard: 0x3b2618, hair: 0x3b2618, glasses: true, armband: 0xb3151f, style: "coat" }, at: [16, 36, Z - 8.6], steps: [{ at: [16, 36, Z - 8.6], face: 0, do: "idle", for: 10 }, { at: [9, 36, Z - 8.4], face: 0.2, do: "smoke", item: "cig", for: 12 }, { at: [18.4, 36, Z - 8.6], face: -0.3, do: "binoc", item: "binoc", for: 10 }], exit: [[27, 36, Z - 9], [31, 36, Z - 11], [31, 36, Z - 19]] });
     g.npc({ role: "target", name: "Lieutenant", look: { ...be, skin: SKIN[2], hair: 0x1c1512 }, item: "pistol", at: [-20, 36, Z - 8.4], steps: [{ at: [-20, 36, Z - 8.4], face: 0, do: "idle", for: 12 }, { at: [-14, 36, Z - 8.4], face: 0.3, do: "phone", for: 10 }], exit: [[-14, 36, Z - 9.4], [-14, 36, Z - 14.6]] });
     g.npc({ role: "target", name: "Lieutenant", look: { ...be, skin: SKIN[0], hair: 0xb98a4a }, item: "rifle", at: [-17, 32, Z + 7], steps: [{ at: [-17, 32, Z + 7], face: 0, do: "guard", for: 9 }, { at: [-8, 32, Z + 9], face: 0.2, do: "guard", for: 9 }], exit: [[-22, 32, Z + 2.6], [-22, 32, Z - 5]] });
     g.npc({ role: "target", name: "Lieutenant", look: { ...be, skin: SKIN[3], hair: 0x1c1512, beard: 0x1c1512 }, at: [-15, 40, Z - 18.4], face: 0, steps: [{ face: 0, do: "binoc", item: "binoc", for: 12 }, { at: [-9, 40, Z - 18.4], face: 0.4, do: "smoke", item: "cig", for: 10 }], exit: [[-13.4, 40, Z - 20], [-13.4, 40, Z - 27]] });
@@ -238,7 +238,7 @@ const bell: Level = {
     monk([4.6, 32, Z + 7.6], [{ face: -2, do: "pray", for: 30 }], 1); monk([0, 32, Z + 8.4], [{ face: 2.4, do: "pray", for: 30 }], 2); monk([12.4, 36, Z - 10.6], [{ face: 0, do: "tied", for: 99 }], 0); monk([-24, 32, Z + 6], [{ at: [-24, 32, Z + 6], face: 0.5, do: "sweep", for: 12 }], 3);
   },
   update(g, dt) {
-    const v = g.vars; v.bell -= dt; const on = v.bell < 0; g.masked = on; if (on) { v.swing = (v.swing ?? 0) + dt * 3.4; v.amp = Math.min(1, (v.amp ?? 0) + dt * 1.6); if ((v.toll -= dt) <= 0) { v.toll = 0.92; sound.bell(); } if (v.bell < -10) { v.bell = 9; v.toll = 0; } } else { v.amp = Math.max(0, (v.amp ?? 0) - dt * 0.8); v.swing = (v.swing ?? 0) + dt * 3.4; }
+    const v = g.vars; v.bell -= dt; const on = v.bell < 0; g.masked = on; if (on) { v.swing = (v.swing ?? 0) + dt * 3.4; v.amp = Math.min(1, (v.amp ?? 0) + dt * 1.6); if ((v.toll -= dt) <= 0) { v.toll = 0.92; sound.bell(); } if (v.bell < -16) { v.bell = 7; v.toll = 0; } } else { v.amp = Math.max(0, (v.amp ?? 0) - dt * 0.8); v.swing = (v.swing ?? 0) + dt * 3.4; }
   },
 };
 
@@ -247,7 +247,7 @@ const train: Level = {
   id: "train", models: ["rail"], name: "Last Train", place: "Canyon viaduct, 16:50", hook: "Five men, one minute, and it doesn't stop.",
   story: "The gang that robbed the mint is leaving by rail. The line crosses one viaduct, and that is your only window. Aim ahead of them: the train covers about four metres while your bullet is in the air.",
   intel: ["Five gunmen in red neckerchiefs ride the train", "The driver and the tied-up clerk are innocent", "Some fool loaded fuel drums on the flatcar", "Lead them: at 230 m aim about 2 m ahead"],
-  challenge: "Express delivery: kill two or more with the fuel drums", targetsLine: "Red neckerchiefs", perch: [0, 38, 0], look: [-40, 27, -226], arc: [0.8, 0.22], wind: 1.5, windGust: 0.8, zero: 250, ambience: "wind", mags: 3, parapet: 0xa8643c, raiseTime: 6, guardAim: 0.12,
+  challenge: "Express delivery: kill two or more with the fuel drums", targetsLine: "Red neckerchiefs", perch: [0, 38, 0], look: [-40, 27, -226], arc: [0.8, 0.22], wind: 1.5, windGust: 0.8, ambience: "wind", mags: 3, parapet: 0xa8643c, raiseTime: 6, guardAim: 0.12,
   won3: g => g.stats.envKills >= 2,
   build(g) {
     const w = g.w, r = seeded(8), Z = -226, Y = 24, S = new Stock(); w.sky(0x3f7fc0, 0xf4cf9a, 0xc98d63, { sun: v3(-0.9, 0.3, -0.7), sunColor: 0xffe0a0 });
@@ -290,7 +290,7 @@ const glint: Level = {
   id: "glint", models: ["ruins", "town"], name: "Glint", place: "Ruined city, winter", hook: "They have rifles like yours.",
   story: "Three enemy snipers own this square. They move after every shot. You will only see a lens catch the light, and when it burns white, they are about to fire.",
   intel: ["Three snipers in white hoods, moving between windows", "A glint means one is aiming at you. Shoot first, or duck", "Hold Space (or DUCK) to hide behind the wall", "Helmets on sticks are bait"],
-  challenge: "Untouched: don't take a single hit", targetsLine: "Watch for a glint", perch: [0, 17, 0], look: [0, 10, -205], arc: [0.36, 0.14], wind: -3, windGust: 1.6, zero: 200, ambience: "wind", mags: 4, parapet: 0x8f949c, raiseTime: 99,
+  challenge: "Untouched: don't take a single hit", targetsLine: "Watch for a glint", perch: [0, 17, 0], look: [0, 10, -205], arc: [0.36, 0.14], wind: -3, windGust: 1.6, ambience: "wind", mags: 4, parapet: 0x8f949c, raiseTime: 99,
   won3: g => g.stats.taken === 0,
   build(g) {
     const w = g.w, r = seeded(64); w.sky(0x8fa3b8, 0xc6d0da, 0xb8c2cc, {}); w.light({ sun: 0xf0f4ff, sunI: 2, from: v3(-0.45, 0.8, 0.7), at: v3(0, 6, -205), sky: 0xdfe8f5, ground: 0x8a93a0, hemiI: 1.5, range: 66, fog: [0xc6d0da, 150, 520] }); w.ground(0xe6ebf1);

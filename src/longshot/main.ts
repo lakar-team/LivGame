@@ -1,6 +1,6 @@
 import "./style.css";
 import * as THREE from "three";
-import { Game, V0, G, fovFor, BASE_FOV, type Level } from "./game";
+import { Game, V0, G, FALL, ZERO, fovFor, BASE_FOV, type Level } from "./game";
 import { LEVELS } from "./levels";
 import { sound } from "./audio";
 import { v3 } from "./kit";
@@ -26,11 +26,11 @@ $("ui").innerHTML = `
   <div id="marks"></div>
   <div class="tl"><b id="left"></b><span id="leftW"></span><p id="clue"></p></div>
   <div class="special" id="special" hidden></div>
-  <div class="tr"><div class="wind"><canvas id="sock" width="192" height="112" aria-hidden="true"></canvas><span>Wind <b id="wind"></b></span></div><span id="zeroT"></span><div class="bar hp" id="hpB" hidden><i id="hp"></i></div><div class="bar" id="brB" hidden><i id="br"></i></div></div>
+  <div class="tr"><div class="wind"><canvas id="sock" width="192" height="112" aria-hidden="true"></canvas><span>Wind <b id="wind"></b></span></div><div class="bar hp" id="hpB" hidden><i id="hp"></i></div><div class="bar" id="brB" hidden><i id="br"></i></div></div>
   <div class="br"><b id="mag"></b> <small id="res"></small><p id="bolt"></p></div>
   <div id="msg" role="status"></div><div id="tip" hidden></div><div id="skip" hidden>${touch ? "Tap" : "Click"} to skip</div>
 </div><div id="hurt"></div>
-<div id="touch" hidden><button class="fire" data-a="fire">FIRE</button><button class="sc" data-a="scope">SCOPE</button><button class="hold" data-a="hold">HOLD<br>BREATH</button><button class="dk" data-a="duck">DUCK</button><button class="zm" data-a="z-" aria-label="Zoom out">−</button><button class="zp" data-a="z+" aria-label="Zoom in">+</button><button class="z1" data-a="d-">ZERO<br>−</button><button class="z2" data-a="d+">ZERO<br>+</button><button class="ps" data-a="pause" aria-label="Pause">II</button></div>
+<div id="touch" hidden><button class="fire" data-a="fire">FIRE</button><button class="sc" data-a="scope">SCOPE</button><button class="hold" data-a="hold">HOLD<br>BREATH</button><button class="dk" data-a="duck">DUCK</button><button class="zm" data-a="z-" aria-label="Zoom out">−</button><button class="zp" data-a="z+" aria-label="Zoom in">+</button><button class="ps" data-a="pause" aria-label="Pause">II</button></div>
 <div id="screen" class="screen"></div>`;
 const hud = $("hud"), screen = $("screen"), msg = $("msg");
 
@@ -54,7 +54,7 @@ function menu() {
 }
 function brief(i: number) {
   mode = "brief"; cur = i; const l = LEVELS[i], m = save.stars[l.id] ?? 0;
-  show(`<div class="card"><div class="sub">${l.place}</div><h2>${l.name}</h2><p>${l.story}</p><h3>What we know</h3><ul>${l.intel.map(x => `<li>${x}</li>`).join("")}</ul><h3>Stars</h3><ul class="goals">${goals(l, m)}</ul><div class="row"><button class="go" data-act="start">Take the job</button><button class="alt" data-act="menu">All jobs</button></div><p class="keys">${touch ? "Drag to aim. Hold HOLD BREATH with one thumb while you press FIRE with the other. Playing sideways gives you more room." : "Mouse to aim, click to fire, right-click for the scope, scroll to zoom. Shift holds your breath, Q and E set the zero, F marks a person, R reloads, Space ducks."}</p></div>`);
+  show(`<div class="card"><div class="sub">${l.place}</div><h2>${l.name}</h2><p>${l.story}</p><h3>What we know</h3><ul>${l.intel.map(x => `<li>${x}</li>`).join("")}</ul><h3>Stars</h3><ul class="goals">${goals(l, m)}</ul><div class="row"><button class="go" data-act="start">Take the job</button><button class="alt" data-act="menu">All jobs</button></div><p class="keys">${touch ? "Drag to aim. Hold HOLD BREATH with one thumb while you press FIRE with the other. Playing sideways gives you more room." : "Mouse to aim, click to fire, right-click for the scope, scroll to zoom. Shift holds your breath, F marks a person, R reloads, Space ducks."}</p></div>`);
 }
 const goals = (l: Level, m: number) => [["Finish the job", 1], ["Never raise the alarm", 2], [l.challenge, 4]].map(([t, b]) => `<li class="${m & (b as number) ? "y" : ""}">${t}</li>`).join("");
 let startId = 0;
@@ -89,14 +89,14 @@ addEventListener("mousemove", e => { if (mode === "play" && !touch && (locked ||
 view.addEventListener("mousedown", e => { if (mode !== "play" || touch) return; sound.unlock(); if (skipHero()) return; if (!locked && lockFails < 3) { lock(); return; } if (e.button === 0) game.fire(); if (e.button === 2) game.scope(); if (e.button === 1) { e.preventDefault(); tag(); } });
 addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("wheel", e => { if (mode !== "play") return; if (!game.scoped) { if (e.deltaY < 0) game.scope(true); return; } if (e.deltaY > 0 && game.zoomI === 0) { game.scope(false); return; } game.zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: true });
-addEventListener("keydown", e => { if (mode !== "play" || e.metaKey || e.ctrlKey && e.code !== "ControlLeft") return; switch (e.code) { case "ShiftLeft": case "ShiftRight": game.holding = true; break; case "Space": case "KeyC": e.preventDefault(); game.setDuck(true); break; case "KeyR": game.reload(); break; case "KeyQ": game.setZero(-50); break; case "KeyE": game.setZero(50); break; case "KeyF": if (!e.repeat) tag(); break; case "KeyP": pause(); break; } });
+addEventListener("keydown", e => { if (mode !== "play" || e.metaKey || e.ctrlKey && e.code !== "ControlLeft") return; switch (e.code) { case "ShiftLeft": case "ShiftRight": game.holding = true; break; case "Space": case "KeyC": e.preventDefault(); game.setDuck(true); break; case "KeyR": game.reload(); break; case "KeyF": if (!e.repeat) tag(); break; case "KeyP": pause(); break; } });
 addEventListener("keyup", e => { if (e.code.startsWith("Shift")) game.holding = false; if (e.code === "Space" || e.code === "KeyC") game.setDuck(false); });
 let tp: { id: number; x: number; y: number } | null = null;
 view.addEventListener("pointerdown", e => { if (!touch || mode !== "play") return; sound.unlock(); if (skipHero()) return; if (!tp) { tp = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } } });
 view.addEventListener("pointermove", e => { if (!tp || e.pointerId !== tp.id || mode !== "play") return; game.aim((e.clientX - tp.x) * 1.7, (e.clientY - tp.y) * 1.7); tp.x = e.clientX; tp.y = e.clientY; });
 for (const n of ["pointerup", "pointercancel"] as const) view.addEventListener(n, e => { if (tp?.id === e.pointerId) tp = null; });
 for (const b of document.querySelectorAll<HTMLButtonElement>("#touch button")) {
-  const a = b.dataset.a!; b.addEventListener("pointerdown", e => { e.preventDefault(); sound.unlock(); if (mode !== "play") return; if (skipHero()) return; switch (a) { case "fire": game.fire(); break; case "scope": game.scope(); break; case "hold": game.holding = true; b.classList.add("on"); break; case "duck": game.setDuck(true); break; case "z-": game.zoomBy(-1); break; case "z+": if (!game.scoped) game.scope(true); else game.zoomBy(1); break; case "d-": game.setZero(-50); break; case "d+": game.setZero(50); break; case "pause": pause(); } });
+  const a = b.dataset.a!; b.addEventListener("pointerdown", e => { e.preventDefault(); sound.unlock(); if (mode !== "play") return; if (skipHero()) return; switch (a) { case "fire": game.fire(); break; case "scope": game.scope(); break; case "hold": game.holding = true; b.classList.add("on"); break; case "duck": game.setDuck(true); break; case "z-": game.zoomBy(-1); break; case "z+": if (!game.scoped) game.scope(true); else game.zoomBy(1); break; case "pause": pause(); } });
   for (const n of ["pointerup", "pointercancel", "pointerleave"] as const) b.addEventListener(n, () => { if (a === "hold") { game.holding = false; b.classList.remove("on"); } if (a === "duck") game.setDuck(false); });
 }
 
@@ -112,23 +112,22 @@ function drawHud(dt: number) {
   const g = game, L = g.level, W = innerWidth, H = innerHeight, hero = !!g.hero; hud.classList.toggle("hero", hero);
   for (const c of ["tl", "tr", "br"]) (hud.querySelector("." + c) as HTMLElement).hidden = hero; $("skip").hidden = !hero; $("touch").hidden = !touch || hero;
   text("left", String(g.left)); text("leftW", g.left === 1 ? "target left" : "targets left"); text("clue", L.targetsLine ?? L.intel[0]);
-text("wind", windText(g.wind)); drawSock(dt); text("zeroT", `Zero ${g.zero} m`);
+text("wind", windText(g.wind)); drawSock(dt);
   $("hpB").hidden = g.health >= 100; $("hp").style.width = Math.max(0, g.health) + "%"; $("brB").hidden = !g.scoped; $("br").style.width = g.breath * 100 + "%"; $("br").style.background = g.winded ? "var(--bad)" : "var(--ink)";
   text("mag", String(g.mag)); text("res", "/ " + g.reserve); text("bolt", g.mag === 0 && g.reserve === 0 ? "Out of ammo" : g.bolt > 0 ? "Cycling" : ""); $("hurt").style.opacity = String(g.hurtFlash * 0.9);
   const sp = $("special"); let s = "", c = ""; if (g.alarm) { s = "Alarm raised"; c = "bad"; }
-  if (L.id === "bell" && !g.alarm) { const b = g.vars.bell; if (b < 0) { s = `Bell ringing: fire! ${Math.ceil(10 + b)}`; c = "on"; } else s = `Next bell in ${Math.ceil(b)}`; } if (L.id === "windows" && !g.alarm) s = `Radio check in ${Math.ceil(g.vars.radio)}`; if (L.id === "train") s = `Tunnel in ${Math.max(0, Math.ceil((150 - g.w.movers[0].group.position.x) / 5.6))} s`; if (L.id === "glint" && (g.vars.aimed ?? 0) > 0) { s = g.vars.aimed > 0.6 ? "DUCK!" : "Someone is aiming at you"; c = g.vars.aimed > 0.6 ? "bad" : ""; }
+  if (L.id === "bell" && !g.alarm) { const b = g.vars.bell; if (b < 0) { s = `Bell ringing: fire! ${Math.ceil(16 + b)}`; c = "on"; } else s = `Next bell in ${Math.ceil(b)}`; } if (L.id === "windows" && !g.alarm) s = `Radio check in ${Math.ceil(g.vars.radio)}`; if (L.id === "train") s = `Tunnel in ${Math.max(0, Math.ceil((150 - g.w.movers[0].group.position.x) / 5.6))} s`; if (L.id === "glint" && (g.vars.aimed ?? 0) > 0) { s = g.vars.aimed > 0.6 ? "DUCK!" : "Someone is aiming at you"; c = g.vars.aimed > 0.6 ? "bad" : ""; }
   sp.hidden = !s || hero; if (sp.textContent !== s) sp.textContent = s; sp.className = "special " + c + (g.scoped ? " low" : "");      // the wind gauge has the top of the scope
   // hints for the first mission
   const tip = $("tip"), T = L.tips ?? [], free = !touch && !locked && lockFails < 3 && !manual; if (T[tipI]) { tipT += dt; if (tipT > 14 || (tipI === 0 && g.scoped) || (tipI === 1 && g.stats.shots > 0)) { tipI++; tipT = 0; } }
   const hint = free ? "Click to take aim" : touch || hero || g.alarm ? "" : T[tipI] ?? ""; tip.hidden = !hint; if (hint && tip.textContent !== hint) tip.textContent = hint;
   // marks
   const p = v3(); for (const n of g.npcs) { const on = !hero && !n.dead && !n.escaped && !n.hidden && (n.tagged || (n.state === "alert" && n.raise > 0)); let m = marks.get(n); if (!on) { if (m) m.hidden = true; continue; } if (!m) { m = document.createElement("div"); $("marks").append(m); marks.set(n, m); } p.copy(n.h.pts[HEAD]); p.y += 0.28; p.project(g.cam); const x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H, inside = !g.scoped || Math.hypot(x - W / 2, y - H / 2) < Math.min(W, H) * 0.46; m.hidden = p.z > 1 || !inside; m.className = "mark" + (n.state === "alert" && n.raise > 0 ? " alert" : ""); m.style.transform = `translate(${x}px,${y}px)`; }
-  dial += (g.zero - dial) * Math.min(1, dt * 14); needle += (g.wind - needle) * Math.min(1, dt * 5); drawLens(W, H); hitMark -= dt;
+  needle += (g.wind - needle) * Math.min(1, dt * 5); drawLens(W, H); hitMark -= dt;
 }
 /* ---------- scope instruments ---------- */
-let dial = 150, needle = 0, sockT = 0; const FACE = '"Arial Narrow","Roboto Condensed","Helvetica Neue",system-ui,sans-serif', CALM = 0.15, MAXW = 6;
+let needle = 0, sockT = 0; const FACE = '"Arial Narrow","Roboto Condensed","Helvetica Neue",system-ui,sans-serif', CALM = 0.15, MAXW = 6;
 const windText = (w: number) => Math.abs(w) < CALM ? "calm" : Math.abs(w).toFixed(1) + " m/s", windCol = (w: number) => Math.abs(w) < 2 ? "#9fd86b" : Math.abs(w) < 4 ? "#ffd56b" : "#ff7a2f";
-const zeroed = () => !game.range || Math.abs(game.range - game.zero) <= 30;
 /** The little windsock in the corner: it points where the wind blows and fills out as it gets stronger. */
 function drawSock(dt: number) {
   const c = $<HTMLCanvasElement>("sock").getContext("2d")!, w = needle, k = Math.min(1, Math.abs(w) / MAXW), dir = w < 0 ? -1 : 1, n = 5; sockT += dt; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 96, 56);
@@ -139,28 +138,35 @@ function rimText(c: CanvasRenderingContext2D, s: string, x: number, y: number, p
 function drawInstruments(c: CanvasRenderingContext2D, x: number, y: number, R: number, mil: number) {
   const g = game, u = Math.max(0.72, Math.min(1.25, R / 330)), band = 40 * u, r0 = R - band, mid = R - band / 2, P = (a: number, r: number): [number, number] => [x + Math.cos(a) * r, y + Math.sin(a) * r];
   const plate = (a: number, b: number) => { c.fillStyle = "#0b0e10e8"; c.beginPath(); c.arc(x, y, R, a, b); c.arc(x, y, r0, b, a, true); c.fill(); c.strokeStyle = "#ffffff59"; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, r0, a, b); c.stroke(); };
-  // elevation: a drum that turns under a fixed pointer
-  const span = 0.62, per = 0.2 / 50, ok = zeroed(), col = !g.range ? "#fff" : ok ? "#9fd86b" : "#ffb04a"; plate(-span, span); c.save(); c.beginPath(); c.arc(x, y, R, -span, span); c.arc(x, y, r0, span, -span, true); c.clip();
-  for (let d = 50; d <= 600; d += 10) { const a = (dial - d) * per; if (Math.abs(a) > span) continue; const big = d % 50 === 0; c.strokeStyle = big ? "#fff" : "#ffffff80"; c.lineWidth = big ? 2 : 1; c.beginPath(); c.moveTo(...P(a, r0)); c.lineTo(...P(a, r0 + (big ? 9 : 5) * u)); c.stroke(); if (big) { const [X, Y] = P(a, mid + 5 * u); c.save(); c.translate(X, Y); c.rotate(a); c.font = `700 ${(d === g.zero ? 17 : 14) * u}px ${FACE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = d === g.zero ? col : "#ffffffb0"; c.fillText(String(d), 0, 0); c.restore(); } }
-  c.restore();
-  if (g.range) { const a = Math.max(-span + 0.03, Math.min(span - 0.03, (dial - g.range) * per)); c.strokeStyle = col; c.lineWidth = 4 * u; c.beginPath(); c.moveTo(...P(a, r0 - 2)); c.lineTo(...P(a, r0 + 12 * u)); c.stroke(); }      // where the target's distance sits on the drum
-  c.fillStyle = col; c.beginPath(); c.moveTo(...P(0, r0 - 1)); c.lineTo(x + r0 - 13 * u, y - 7 * u); c.lineTo(x + r0 - 13 * u, y + 7 * u); c.fill();
-  rimText(c, `ZERO ${g.zero}`, x + r0 - 18 * u, y - 17 * u, 17 * u, col, "right"); if (!ok) rimText(c, touch ? (g.range > g.zero ? "turn up" : "turn down") : g.range > g.zero ? "E to turn up" : "Q to turn down", x + r0 - 18 * u, y + 17 * u, 14 * u, col, "right");
   // wind: a gauge across the top, one block for each metre per second, filling towards the side the bullet drifts
   const w = needle, top = -Math.PI / 2, block = 0.088, wc = windCol(w), half = MAXW * block + 0.05; plate(top - half, top + half);
   for (const s of [-1, 1]) for (let i = 0; i < MAXW; i++) { const f = Math.max(0, Math.min(1, w * s - i)), a0 = top + s * (0.03 + i * block), a1 = a0 + s * (block - 0.022), seg = (b: number, col2: string) => { c.fillStyle = col2; c.beginPath(); c.arc(x, y, r0 + 21 * u, a0, b, s < 0); c.arc(x, y, r0 + 7 * u, b, a0, s > 0); c.fill(); }; seg(a1, "#ffffff2e"); if (f > 0.04) seg(a0 + (a1 - a0) * f, wc); }
   c.fillStyle = "#fff"; c.fillRect(x - 1, y - r0 - 23 * u, 2, 18 * u); for (const s of [-1, 1]) for (const i of [2, 4, 6]) { const a = top + s * (0.03 + i * block - 0.011), [X, Y] = P(a, r0 + 30 * u); c.font = `600 ${11 * u}px ${FACE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#ffffffb0"; c.fillText(String(i), X, Y); }
   const calm = Math.abs(w) < CALM; rimText(c, calm ? "NO WIND" : `${w < 0 ? "◀  " : ""}WIND ${Math.abs(w).toFixed(1)}${w > 0 ? "  ▶" : ""}`, x, y - r0 + 17 * u, 17 * u, calm ? "#fff" : wc);
-  // holding your breath shows how far the wind will carry this shot
-  if (g.holding && !g.winded && g.range && !calm) { const X = x + g.driftMil(g.range) * mil; c.strokeStyle = "#000a"; c.lineWidth = 5; c.beginPath(); c.moveTo(X, y - 11); c.lineTo(X, y + 11); c.stroke(); c.strokeStyle = "#ff7a2f"; c.lineWidth = 2.5; c.stroke(); c.fillStyle = "#ff7a2f"; c.beginPath(); c.moveTo(X, y - 10); c.lineTo(X - 5, y - 18); c.lineTo(X + 5, y - 18); c.fill(); }
+  // holding your breath shows where this shot will land
+  if (g.holding && !g.winded && g.range && !calm) { const X = x + g.driftMil(g.range) * mil, Y = y + g.dropMil(g.range) * mil; c.strokeStyle = "#000a"; c.lineWidth = 5; c.beginPath(); c.moveTo(X, Y - 11); c.lineTo(X, Y + 11); c.stroke(); c.strokeStyle = "#ff7a2f"; c.lineWidth = 2.5; c.stroke(); c.fillStyle = "#ff7a2f"; c.beginPath(); c.moveTo(X, Y - 10); c.lineTo(X - 5, Y - 18); c.lineTo(X + 5, Y - 18); c.fill(); }
+}
+/** The black tube around the glass. */
+function drawTube(c: CanvasRenderingContext2D, x: number, y: number, R: number) {
+  const O = R * 1.1, q = c.createRadialGradient(x, y, R, x, y, O); q.addColorStop(0, "#000"); q.addColorStop(0.35, "#0b0c0d"); q.addColorStop(0.42, "#202326"); q.addColorStop(1, "#15171a"); c.fillStyle = q; c.beginPath(); c.arc(x, y, O, 0, 7); c.arc(x, y, R, 7, 0, true); c.fill();
+  c.lineCap = "round"; for (const [a, k] of [[Math.PI * 1.2, 0.75], [Math.PI * 0.2, 0.3]]) for (let i = 0; i < 24; i++) { c.strokeStyle = `rgba(255,255,255,${k * Math.sin((i + 0.5) / 24 * Math.PI) ** 2})`; c.lineWidth = R * 0.008; c.beginPath(); c.arc(x, y, R * 1.075, a - 0.55 + i * 0.046, a - 0.55 + (i + 1) * 0.046); c.stroke(); } c.lineCap = "butt";
+}
+/** A chevron that is right at 100 m, a line below it for every further 100 m, and side marks for wind and moving targets. */
+function drawReticle(c: CanvasRenderingContext2D, x: number, y: number, R: number, mil: number) {
+  const g = game, u = Math.max(0.72, Math.min(1.25, R / 330)), gap = (g.dropMil(200) - g.dropMil(100)) * mil, bars: [number, number, number, number][] = [];      // x, y, half width, half height
+  const step = [1, 2, 5, 10].find(n => n * mil >= 20 * u) ?? 10; for (let i = step; i * mil < R * 0.94; i += step) if (i * mil > 20 * u) for (const s of [-1, 1]) bars.push([x + s * i * mil, y, 1.1 * u, 5 * u]);
+  for (let d = 200; d <= 600; d += 100) { bars.push([x, y + g.dropMil(d) * mil, 12 * u, 1 * u]); if (gap > 30 * u) bars.push([x, y + g.dropMil(d - 50) * mil, 5 * u, 0.8 * u]); }
+  c.fillStyle = "#ffffffb8"; for (const [a, b, w, h] of bars) c.fillRect(a - w - 1, b - h - 1, w * 2 + 2, h * 2 + 2); c.fillStyle = "#08090a"; for (const [a, b, w, h] of bars) c.fillRect(a - w, b - h, w * 2, h * 2);
+  const every = gap > 13 * u ? 100 : 200; for (let d = every === 100 ? 200 : 300; d <= 600; d += every) rimText(c, String(d), x + 17 * u, y + g.dropMil(d) * mil, Math.min(14, Math.max(10, gap * 0.8)) * u, "#fff", "left");
+  if (g.range > 100 && g.range <= 620) { const Y = y + g.dropMil(g.range) * mil, X = x - 16 * u; c.fillStyle = "#9fd86b"; c.strokeStyle = "#000b"; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y); c.lineTo(X - 11 * u, Y - 5 * u); c.lineTo(X - 11 * u, Y + 5 * u); c.closePath(); c.stroke(); c.fill(); }      // the measured distance
+  const k = Math.min(15 * u, Math.max(8 * u, gap * 0.62)); c.lineJoin = "miter"; for (const [col, w] of [["#ffffff90", 5.5], ["#d3161b", 3.2]] as const) { c.strokeStyle = col; c.lineWidth = w * u; c.beginPath(); c.moveTo(x - k, y + k * 0.95); c.lineTo(x, y); c.lineTo(x + k, y + k * 0.95); c.stroke(); }
 }
 function drawLens(W: number, H: number) {
-  const g = game, c = lc, x = W / 2, y = H / 2; c.clearRect(0, 0, W, H); if (g.hero || mode !== "play") return; const R = Math.min(W, H) * 0.47;
+  const g = game, c = lc, x = W / 2, y = H / 2; c.clearRect(0, 0, W, H); if (g.hero || mode !== "play") return; const R = Math.min(W, H) * 0.45;
   if (g.scoped && g.zoomNow > 2) {
-    c.fillStyle = "#050607"; c.beginPath(); c.rect(0, 0, W, H); c.moveTo(x + R, y); c.arc(x, y, R, 0, Math.PI * 2); c.fill("evenodd"); const v = c.createRadialGradient(x, y, R * 0.78, x, y, R); v.addColorStop(0, "#0000"); v.addColorStop(1, "#000c"); c.fillStyle = v; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill(); c.strokeStyle = "#1c2023"; c.lineWidth = 6; c.stroke();
-    const mil = H / 2 / Math.tan(g.cam.fov * Math.PI / 360) / 1000, step = mil > 18 ? 1 : mil > 9 ? 2 : 5; c.strokeStyle = "#0a0a0acc"; c.fillStyle = "#0a0a0acc"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x - 5, y); c.moveTo(x + 5, y); c.lineTo(x + R, y); c.moveTo(x, y - R); c.lineTo(x, y - 5); c.moveTo(x, y + 5); c.lineTo(x, y + R); c.stroke(); c.lineWidth = 5; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x - R * 0.72, y); c.moveTo(x, y + R * 0.72); c.lineTo(x, y + R); c.stroke();
-    for (let i = step; i * mil < R * 0.7; i += step) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.beginPath(); c.arc(x + a * i * mil, y + b * i * mil, 2.1, 0, 7); c.fill(); } c.fillStyle = "#ff3b22"; c.beginPath(); c.arc(x, y, 1.9, 0, 7); c.fill();
-    rimText(c, g.range ? `${Math.round(g.range)} m` : "– m", x + R * 0.12, y + R * 0.24, 20, !g.range ? "#fff" : zeroed() ? "#9fd86b" : "#ffb04a", "left"); rimText(c, `${g.zoom}×`, x + R * 0.12, y + R * 0.24 + 21, 15, "#fff", "left"); drawInstruments(c, x, y, R, mil);
+    c.fillStyle = "#050607"; c.beginPath(); c.rect(0, 0, W, H); c.moveTo(x + R, y); c.arc(x, y, R, 0, Math.PI * 2); c.fill("evenodd"); const v = c.createRadialGradient(x, y, R * 0.78, x, y, R); v.addColorStop(0, "#0000"); v.addColorStop(1, "#000c"); c.fillStyle = v; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+    drawTube(c, x, y, R); const mil = H / 2 / Math.tan(g.cam.fov * Math.PI / 360) / 1000; drawReticle(c, x, y, R, mil);
+    rimText(c, g.range ? `${Math.round(g.range)} m` : "– m", x + R * 0.4, y + R * 0.4, 20, g.range ? "#9fd86b" : "#fff", "left"); rimText(c, `${g.zoom}×`, x + R * 0.4, y + R * 0.4 + 21, 15, "#fff", "left"); drawInstruments(c, x, y, R, mil);
   } else { c.fillStyle = "#fffc"; c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fill(); c.strokeStyle = "#0008"; c.stroke(); }
   if (hitMark > 0) { c.strokeStyle = hitHead ? "#ff7a2f" : "#fff"; c.lineWidth = 3; c.beginPath(); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { c.moveTo(x + a * 9, y + b * 9); c.lineTo(x + a * 20, y + b * 20); } c.stroke(); }
 }
@@ -172,4 +178,4 @@ function tick(dt: number) { game.update(dt); if (mode === "play") drawHud(dt); r
 requestAnimationFrame(frame); menu();
 
 // Test hook: lets the automated checks step time and fire exact shots.
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).LS = { game, LEVELS, save, THREE, v3, V0, G, fovFor, BASE_FOV, start: (i: number) => { cur = i; start(); }, manual: (b: boolean) => { manual = b; }, tick, get mode() { return mode; }, menu, drawHud };
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).LS = { game, LEVELS, save, THREE, v3, V0, G, FALL, ZERO, fovFor, BASE_FOV, start: (i: number) => { cur = i; start(); }, manual: (b: boolean) => { manual = b; }, tick, get mode() { return mode; }, menu, drawHud };
