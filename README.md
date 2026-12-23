@@ -21,9 +21,37 @@ here**, it corrupts `node_modules`. Use the build wrapper instead. See
 .\build.ps1            # production build -> dist/
 ```
 
+## Site layout (a lobby of games)
+
+| URL | What | Where it lives |
+|---|---|---|
+| `/` | Lobby with one cover card per game, plus "N here right now" | `index.html`, `src/lobby/` |
+| `/circus/` | Livgame (React + three.js) | `circus/index.html` → `src/` |
+| `/demon-hunter/` | Demon Hunter: Void Slayer (single HTML file) | `public/demon-hunter/index.html` |
+| `/stats/` | Private visitor numbers (needs the stats key) | `public/stats/index.html` |
+
+Every game page loads `/hub.js`, which adds a **← All games** button (and an **Esc** prompt to leave) and sends an anonymous heartbeat for the visitor counts.
+
+### Adding a game
+1. Put the game at its own URL: a plain HTML game in `public/<slug>/index.html`, or another Vite page (add it to `build.rollupOptions.input` in `vite.config.ts`).
+2. Add `<script src="/hub.js" data-game="<slug>" defer></script>` before `</body>` / `</head>`. If the game has UI along the bottom edge, add `data-bottom="52"` (pixels) so the back button clears it.
+3. Add `src/games/<slug>/game.json` (`name`, `slug`, `path`, `description`, `status` = `live` or `soon`, `sort_order`, `tags`, `cover`) and a 16:9 `cover.jpg` (about 800x450) next to it. The lobby picks it up automatically.
+
+## Visitor counts
+
+Counted by two Cloudflare Pages Functions (`functions/api/`) backed by a **D1** database. A visitor is a random id kept in their browser (no IP address, no personal data). **Here right now** = distinct visitors with a heartbeat in the last 75 s (heartbeats go out every 30 s while the tab is visible). **Unique visitors** = distinct ids.
+
+One-time setup in the Cloudflare dashboard (until it is done the site works and the counters are simply hidden):
+1. **Storage & Databases → D1 → Create database**, name it `livgame-stats`. Open it, **Console**, paste the contents of `schema.sql`, run it.
+2. **Workers & Pages → livgame → Settings → Bindings → Add → D1 database**: variable name `DB`, pick `livgame-stats` (do this for Production, and Preview if you want preview deploys counted).
+3. Same page, **Variables and secrets**: add a secret named `STATS_KEY` with any long random string.
+4. Redeploy. Open `/stats/` and enter the key.
+
+Free-tier cost: about one D1 write per visitor every 30 s, so roughly 800 visitor-hours a day fits in the free allowance.
+
 ## Deployment
 
 Pushes to `main` on [github.com/lakar-team/LivGame](https://github.com/lakar-team/LivGame)
 auto-deploy to Cloudflare Pages
 ([dashboard](https://dash.cloudflare.com/74e41ff5246dd3dee09a6e81385ef513/pages/view/livgame)).
-Build command: `npm run build`. Output directory: `dist`.
+Build command: `npm run build`. Output directory: `dist`. Pages Functions in `functions/` deploy with it.
