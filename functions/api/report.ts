@@ -1,0 +1,36 @@
+// GET /api/report?days=30 with the header "x-stats-key": the numbers behind /stats/. Private: needs the STATS_KEY secret.
+import { AWAY, LIVE, NAMES, isOwner, json, now, today, using, type Ctx, type DB } from "../../server/db";
+
+export const onRequestGet = async ({ request, env }: Ctx) => {
+  if (!env.DB) return json({ error: "no-database" }, 503);
+  if (!env.STATS_KEY) return json({ error: "no-key-set" }, 503);
+  if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
+  const d = Number(new URL(request.url).searchParams.get("days")), days = [1, 7, 30, 90].includes(d) ? d : 30;
+  return json(await using(env.DB, () => report(env.DB!, days)));
+};
+
+async function report(db: DB, days: number) {
+  const from = today(days - 1), before = today(days * 2 - 1), start = Math.floor(Date.parse(from + "T00:00:00Z") / 1000), T = now();
+  const all = <R>(q: string, ...v: unknown[]) => db.prepare(q).bind(...v).all<R>().then(r => r.results), one = <R>(q: string, ...v: unknown[]) => db.prepare(q).bind(...v).first<R>();
+  const [live, cur, prev, fresh, back, daily, games, totals, countries, sources, devices, comments] = await Promise.all([
+    one<{ n: number }>("SELECT COUNT(DISTINCT vid) AS n FROM sessions WHERE last_seen > ?", T - LIVE),
+    one<{ n: number; secs: number }>("SELECT COUNT(DISTINCT vid) AS n, COALESCE(SUM(secs), 0) AS secs FROM visits WHERE day >= ?", from),
+    one<{ n: number }>("SELECT COUNT(DISTINCT vid) AS n FROM visits WHERE day >= ? AND day < ?", before, from),
+    one<{ n: number }>("SELECT COUNT(*) AS n FROM visitors WHERE first_seen >= ?", start),
+    one<{ n: number }>("SELECT COUNT(*) AS n FROM (SELECT vid FROM visits WHERE day >= ? GROUP BY vid HAVING COUNT(DISTINCT day) > 1)", from),
+    all<{ day: string; n: number }>("SELECT day, COUNT(DISTINCT vid) AS n FROM visits WHERE day >= ? GROUP BY day", from),
+    all<{ game: string; players: number; opens: number; secs: number }>("SELECT game, COUNT(DISTINCT vid) AS players, SUM(opens) AS opens, SUM(secs) AS secs FROM visits WHERE day >= ? GROUP BY game", from),
+    all<{ game: string; players: number; stars: number; votes: number }>("SELECT game, players, stars, votes FROM games"),
+    all<{ k: string; n: number }>("SELECT country AS k, COUNT(*) AS n FROM visitors WHERE first_seen >= ? GROUP BY 1 ORDER BY n DESC LIMIT 15", start),
+    all<{ k: string; n: number }>("SELECT source AS k, COUNT(*) AS n FROM visitors WHERE first_seen >= ? GROUP BY 1 ORDER BY n DESC LIMIT 15", start),
+    all<{ k: string; n: number }>("SELECT device AS k, COUNT(*) AS n FROM visitors WHERE first_seen >= ? GROUP BY 1 ORDER BY n DESC", start),
+    all<{ id: number; game: string; kind: string; name: string; body: string; at: number; hidden: number; reports: number }>("SELECT id, game, kind, name, body, at, hidden, (SELECT COUNT(*) FROM reports r WHERE r.id = c.id) AS reports FROM comments c ORDER BY id DESC LIMIT 60"),
+  ]);
+  const by = new Map(daily.map(r => [r.day, r.n])), g = new Map(games.map(r => [r.game, r])), tot = new Map(totals.map(r => [r.game, r])), lobby = g.get("lobby");
+  return {
+    days, live: live?.n ?? 0, visitors: cur?.n ?? 0, before: prev?.n ?? 0, fresh: fresh?.n ?? 0, back: back?.n ?? 0, secs: cur?.secs ?? 0, mainPage: lobby?.players ?? 0,
+    daily: Array.from({ length: days }, (_, i) => { const day = today(days - 1 - i); return { day, n: by.get(day) ?? 0 }; }),
+    games: Object.keys(NAMES).filter(k => k !== "lobby").map(k => ({ id: k, name: NAMES[k], away: AWAY.includes(k), players: g.get(k)?.players ?? 0, opens: g.get(k)?.opens ?? 0, secs: g.get(k)?.secs ?? 0, allTime: tot.get(k)?.players ?? 0, stars: tot.get(k)?.stars ?? 0, votes: tot.get(k)?.votes ?? 0 })).sort((a, b) => b.players - a.players || b.allTime - a.allTime),
+    countries, sources, devices, comments: comments.map(c => ({ ...c, game: NAMES[c.game] ?? c.game })),
+  };
+}

@@ -27,7 +27,8 @@
       <div id="grid" class="grid" aria-live="polite"></div>
       <h2 class="sec" id="found-title">Found around the web</h2>
       <p class="sec-sub">Games other people made with AI, picked by hand. Each opens in a new tab on its own site.</p>
-      <div id="found" class="found"></div>
+      <label class="sort" id="sort-row" hidden>Sort by <select id="sort"><option value="">Our order</option><option value="top">Top rated</option><option value="plays">Most played</option></select></label>
+      <div id="found" class="grid"></div>
     </main>
     <script type="module" src="/src/lobby/main.ts"></script>
     <script src="/hub.js" data-game="lobby" defer></script>
