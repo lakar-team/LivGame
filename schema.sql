@@ -1,6 +1,13 @@
--- Cloudflare D1 schema for visitor counting. Run once (see README "Visitor counts").
-CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, country TEXT);
--- Already ran an older version of this file? Run just this once:  ALTER TABLE visitors ADD COLUMN country TEXT;
-CREATE TABLE IF NOT EXISTS sessions (vid TEXT NOT NULL, game TEXT NOT NULL, last_seen INTEGER NOT NULL, PRIMARY KEY (vid, game));
-CREATE INDEX IF NOT EXISTS idx_sessions_seen ON sessions (last_seen);
-CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, game TEXT NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (day, game, vid));
+-- Cloudflare D1 tables for visitors, plays and ratings.
+-- You don't need to run this: the site creates the tables itself the first time it meets an empty database, from the same list in server/db.ts. Change both together.
+CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, country TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sessions (vid TEXT NOT NULL, game TEXT NOT NULL, last_seen INTEGER NOT NULL, PRIMARY KEY (vid, game)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, game TEXT NOT NULL, vid TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, game, vid)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS players (game TEXT NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS ratings (game TEXT NOT NULL, vid TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, heat REAL NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS countries (country TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, game TEXT NOT NULL, vid TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_comments_game ON comments (game, hidden, id);
+CREATE INDEX IF NOT EXISTS idx_comments_vid ON comments (vid, at);
+CREATE TABLE IF NOT EXISTS reports (id INTEGER NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (id, vid)) WITHOUT ROWID;

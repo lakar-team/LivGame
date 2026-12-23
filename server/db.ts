@@ -1,0 +1,61 @@
+// Shared by the functions in functions/api/. (Files in functions/ become web addresses, so shared code lives here.)
+import found from "../src/lobby/found.json";
+import circus from "../src/games/livgame/game.json";
+import demon from "../src/games/demon-hunter/game.json";
+import longshot from "../src/games/longshot/game.json";
+
+export interface Stmt { bind(...v: unknown[]): Stmt; run(): Promise<{ meta: { changes: number } }>; all<T>(): Promise<{ results: T[] }>; first<T>(): Promise<T | null> }
+export interface DB { prepare(q: string): Stmt; batch(s: Stmt[]): Promise<{ meta: { changes: number }; results?: unknown[] }[]> }
+export interface Env { DB?: DB; STATS_KEY?: string }
+export interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
+
+/** Games played on this site. A new one must be added here, or its visits are refused. */
+export const HERE = [circus.slug, demon.slug, longshot.slug];
+/** Games on other people's sites: we only see that they were opened from here. */
+export const AWAY = found.map(f => f.id);
+const GAMES = new Set([...HERE, ...AWAY]);
+export const isGame = (g: string) => GAMES.has(g);
+export const isPage = (g: string) => g === "lobby" || GAMES.has(g);
+export const isVid = (v: string) => /^[a-z0-9-]{16,64}$/.test(v);
+export const NAMES: Record<string, string> = Object.fromEntries([...[circus, demon, longshot].map(g => [g.slug, g.name]), ...found.map(f => [f.id, f.name]), ["lobby", "Main page"]]);
+
+export const BEAT = 60;                 // a page says "still here" every 60 s
+export const LIVE = BEAT * 2 + 15;      // and counts as "here now" for this long after
+export const now = () => Math.floor(Date.now() / 1000);
+export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
+export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });
+
+/** Recent interest in a game, halving every 5 days. An open adds heatNow() to a running sum; dividing the sum by heatNow() later gives the faded value, so old rows never need updating. */
+export const heatNow = () => 2 ** ((now() - 1798000000) / (5 * 86400));
+
+/** The tables. schema.sql is the readable copy; change both together. */
+export const TABLES = [
+  "CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, country TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS sessions (vid TEXT NOT NULL, game TEXT NOT NULL, last_seen INTEGER NOT NULL, PRIMARY KEY (vid, game)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, game TEXT NOT NULL, vid TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, game, vid)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS players (game TEXT NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS ratings (game TEXT NOT NULL, vid TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, heat REAL NOT NULL DEFAULT 0) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS countries (country TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, game TEXT NOT NULL, vid TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS idx_comments_game ON comments (game, hidden, id)",
+  "CREATE INDEX IF NOT EXISTS idx_comments_vid ON comments (vid, at)",
+  "CREATE TABLE IF NOT EXISTS reports (id INTEGER NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (id, vid)) WITHOUT ROWID",
+];
+/** Run something against the database, creating the tables first if it is new. */
+export async function using<T>(db: DB, f: () => Promise<T>): Promise<T> {
+  try { return await f(); } catch (e) {
+    if (!/no such table/i.test(String(e))) throw e;
+    await db.batch(TABLES.map(t => db.prepare(t))); return f();
+  }
+}
+/** The owner's key, sent as a header. */
+export function isOwner(request: Request, env: Env) {
+  const a = request.headers.get("x-stats-key") ?? "", b = env.STATS_KEY ?? ""; if (!b) return false;
+  let d = a.length ^ b.length; for (let i = 0; i < b.length; i++) d |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i); return d === 0;
+}
+/** Reads a small JSON body sent by one of our own pages; null if it is anything else. */
+export async function read(request: Request): Promise<Record<string, unknown> | null> {
+  const from = request.headers.get("origin"); if (!from || from !== new URL(request.url).origin) return null;
+  try { const b = JSON.parse((await request.text()).slice(0, 2000)); return b && typeof b === "object" ? b : null; } catch { return null; }
+}
