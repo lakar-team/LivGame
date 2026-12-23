@@ -1,5 +1,5 @@
 // GET /api/stats: what the main page shows. { live, visitors, games }, or { live: null } while no database is connected.
-import { LIVE, json, now, using, type Ctx, type DB } from "../../server/db";
+import { LIVE, heatNow, json, now, using, type Ctx, type DB } from "../../server/db";
 
 export const onRequestGet = async ({ request, env, waitUntil }: Ctx) => {
   if (!env.DB) return json({ live: null });
@@ -13,12 +13,12 @@ async function stats(db: DB) {
   const since = now() - LIVE, [live, total, games, countries] = await Promise.all([
     db.prepare("SELECT game, COUNT(*) AS n FROM sessions WHERE last_seen > ? GROUP BY game").bind(since).all<{ game: string; n: number }>(),
     db.prepare("SELECT COUNT(DISTINCT vid) AS n FROM sessions WHERE last_seen > ?").bind(since).first<{ n: number }>(),
-    db.prepare("SELECT game, players, stars, votes, comments FROM games WHERE game <> 'lobby'").all<{ game: string; players: number; stars: number; votes: number; comments: number }>(),
+    db.prepare("SELECT game, players, stars, votes, comments, heat FROM games WHERE game <> 'lobby'").all<{ game: string; players: number; stars: number; votes: number; comments: number; heat: number }>(),
     db.prepare("SELECT country, n FROM countries ORDER BY n DESC").all<{ country: string; n: number }>(),
   ]);
   return {
     live: { total: total?.n ?? 0, games: Object.fromEntries(live.results.map(r => [r.game, r.n])) },
     visitors: { total: countries.results.reduce((a, c) => a + c.n, 0), countries: countries.results.slice(0, 30) },
-    games: Object.fromEntries(games.results.map(({ game, ...g }) => [game, g])),
+    games: Object.fromEntries(games.results.map(({ game, ...g }) => [game, { ...g, heat: Math.round(g.heat / heatNow() * 100) / 100 }])),
   };
 }

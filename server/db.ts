@@ -5,7 +5,7 @@ import demon from "../src/games/demon-hunter/game.json";
 import longshot from "../src/games/longshot/game.json";
 
 export interface Stmt { bind(...v: unknown[]): Stmt; run(): Promise<{ meta: { changes: number } }>; all<T>(): Promise<{ results: T[] }>; first<T>(): Promise<T | null> }
-export interface DB { prepare(q: string): Stmt; batch(s: Stmt[]): Promise<{ meta: { changes: number } }[]> }
+export interface DB { prepare(q: string): Stmt; batch(s: Stmt[]): Promise<{ meta: { changes: number }; results?: unknown[] }[]> }
 export interface Env { DB?: DB; STATS_KEY?: string }
 export interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
 
@@ -25,6 +25,9 @@ export const now = () => Math.floor(Date.now() / 1000);
 export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
 export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });
 
+/** Recent interest in a game, halving every 5 days. An open adds heatNow() to a running sum; dividing the sum by heatNow() later gives the faded value, so old rows never need updating. */
+export const heatNow = () => 2 ** ((now() - 1798000000) / (5 * 86400));
+
 /** The tables. schema.sql is the readable copy; change both together. */
 export const TABLES = [
   "CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, country TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL) WITHOUT ROWID",
@@ -32,7 +35,7 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, game TEXT NOT NULL, vid TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, game, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS players (game TEXT NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS ratings (game TEXT NOT NULL, vid TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, heat REAL NOT NULL DEFAULT 0) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS countries (country TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, game TEXT NOT NULL, vid TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_comments_game ON comments (game, hidden, id)",

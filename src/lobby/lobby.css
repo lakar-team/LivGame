@@ -35,9 +35,6 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"Sego
 .body>.by{flex:none;padding-top:8px;font-size:13px;display:flex;flex-wrap:wrap;gap:2px 5px}
 .by a{position:relative;z-index:1;color:var(--fg)}
 .host{margin-left:auto;overflow-wrap:anywhere}
-.sort{display:block;max-width:1080px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--dim)}
-.sort[hidden]{display:none}
-.sort select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-left:4px}
 .talk{font:inherit;padding:4px 0;border:0;background:none;color:var(--dim);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .talk:hover{color:var(--fg)}
 dialog.talkbox{width:min(520px,calc(100vw - 24px));max-height:min(720px,calc(100dvh - 24px));padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--fg)}
@@ -68,3 +65,15 @@ dialog.talkbox::backdrop{background:rgba(0,0,0,.65)}
 .talkbox .send:disabled{opacity:.5}
 .talkbox .say{margin:0;font-size:14px;color:var(--dim)}
 .talkbox .say:empty{display:none}
+.card[hidden],section[hidden],[id=sort-row][hidden]{display:none}
+.play{position:absolute;right:10px;bottom:10px;padding:6px 14px 6px 30px;border-radius:999px;background:rgba(10,10,20,.82);color:#fff;font-size:14px;font-weight:700;transition:background .15s}
+.play::before{content:"";position:absolute;left:14px;top:50%;border:solid transparent;border-width:5px 0 5px 9px;border-left-color:currentColor;transform:translateY(-50%)}
+.card:hover .play,.card:focus-within .play{background:var(--accent);color:#14060b}
+.find-row{max-width:1080px;margin:18px auto 0;padding:0 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:14px;color:var(--dim)}
+.find-row input{flex:1 1 220px;max-width:420px;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 13px}
+.find-row select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-left:4px}
+.cats{max-width:1080px;margin:10px auto 0;padding:0 16px;display:flex;flex-wrap:wrap;gap:7px}
+.cats button{font:inherit;font-size:14px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--fg);cursor:pointer}
+.cats button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:#111}
+.find-row :focus-visible,.cats :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#none{margin-top:22px;padding-bottom:40px}

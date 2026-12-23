@@ -23,12 +23,21 @@
       <div class="where" id="where" hidden></div>
     </header>
     <main>
+      <div class="find-row">
+        <input id="q" type="search" placeholder="Search games or makers" aria-label="Search games or makers" autocomplete="off">
+        <label id="sort-row" hidden>Sort by <select id="sort"><option value="">Popular</option><option value="top">Top rated</option><option value="plays">Most played</option></select></label>
+      </div>
+      <div class="cats" id="cats" role="group" aria-label="Category"></div>
+      <p class="sec-sub" id="none" role="status" hidden></p>
+      <section>
       <h2 class="sec">Made here</h2>
       <div id="grid" class="grid" aria-live="polite"></div>
+      </section>
+      <section>
       <h2 class="sec" id="found-title">Found around the web</h2>
       <p class="sec-sub">Games other people made with AI, picked by hand. Each opens in a new tab on its own site.</p>
-      <label class="sort" id="sort-row" hidden>Sort by <select id="sort"><option value="">Our order</option><option value="top">Top rated</option><option value="plays">Most played</option></select></label>
       <div id="found" class="grid"></div>
+      </section>
     </main>
     <script type="module" src="/src/lobby/main.ts"></script>
     <script src="/hub.js" data-game="lobby" defer></script>

@@ -6,5 +6,6 @@
   "status": "live",
   "sort_order": 2,
   "tags": ["Action", "Combo", "Pixel art", "Keyboard"],
+  "cats": ["action"],
   "cover": "cover.jpg"
 }
