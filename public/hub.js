@@ -47,7 +47,8 @@
 
   var ov = document.createElement("div");
   ov.className = "lg-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Leave this game?");
-  ov.innerHTML = '<div class="lg-box"><p>Leave this game?</p><small>Your progress in it won\u2019t be saved.</small><button type="button" data-stay>Keep playing</button><a href="/">All games</a></div>';
+  ov.innerHTML = '<div class="lg-box"><p>Leave this game?</p><small></small><button type="button" data-stay>Keep playing</button><a href="/">All games</a></div>';
+  ov.querySelector("small").textContent = data.note || "Your progress in it won\u2019t be saved.";
   function toggle(on) { ov.classList.toggle("on", on); if (on) ov.querySelector("a").focus(); }
   ov.addEventListener("click", function (e) { if (e.target === ov || e.target.hasAttribute("data-stay")) toggle(false); });
   window.addEventListener("keydown", function (e) {

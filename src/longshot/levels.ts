@@ -1,0 +1,324 @@
+import * as THREE from "three";
+import { v3, rand, seeded, clamp, matStd, type Mover, type World } from "./kit";
+import type { Game, Level } from "./game";
+import type { Look, Pose, Item } from "./human";
+import type { Npc, Step, XYZ } from "./npc";
+import { sound } from "./audio";
+
+const PI = Math.PI;
+const SKIN = [0xf1c7a3, 0xe0ac86, 0xc98d63, 0x9c6642, 0x6f4529], HAIR = [0x1c1512, 0x3b2618, 0x6b4423, 0xb98a4a, 0x8a8a8a, 0x7a2e18];
+const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length)];
+
+/* ================= 1. Cold Open: harbour at dawn ================= */
+const coldOpen: Level = {
+  id: "harbour", name: "Cold Open", place: "Harbour, 05:40", hook: "One man, one case.",
+  story: "A smuggler is walking the quay before the port wakes up. He won't be alone, so be sure it's him.",
+  intel: ["Red beanie, black coat", "Carries a steel case", "Dock workers wear hi-vis. One of them owns a red beanie too"],
+  challenge: "Dead weight: drop the crane's load on him", challengeHint: "Shoot the hook",
+  targetsLine: "Red beanie, black coat, steel case", perch: [0, 24, 0], look: [2, 4, -138], arc: [0.42, 0.24], wind: 0, zero: 150, ambience: "sea", mags: 3, parapet: 0x6d6a66,
+  tips: ["Right-click (or SCOPE) to look through the scope. Scroll to zoom.", "Hold Shift to steady your breath, then click to fire.", "The number beside the crosshair is the distance. Match ZERO to it with Q and E.", "Head: dead at once. Body: wounded, and wounded men run, crawl and shout."],
+  won3: g => g.stats.envKills > 0,
+  build(g) {
+    const w = g.w, r = seeded(11);
+    w.sky(0x4a6fa8, 0xf6b98a, 0x7c8fa6, { sun: v3(-0.65, 0.16, -1), sunColor: 0xffd2a0, sunSize: 0.0006 });
+    w.light({ sun: 0xffc896, sunI: 3.1, from: v3(-0.75, 0.62, 0.55), at: v3(0, 0, -142), sky: 0xb9cdf0, ground: 0x6a5a50, hemiI: 1.15, range: 62, fog: [0xe8b793, 190, 900] });
+    w.sea(0.2, 0x3f6f86, -250);
+    w.box(0, -3, -152, 460, 5, 46, 0x8d8a84); w.box(0, -3, -240, 900, 5, 132, 0x6f7468); w.box(0, 2, -129.4, 460, 0.25, 0.8, 0xe0b02c, { solid: false }); w.box(0, 2, -153, 120, 0.02, 0.18, 0xe9e4d4, { solid: false });
+    for (let x = -120; x <= 120; x += 8) { w.cyl(x, 2, -130.6, 0.2, 0.26, 0.6, 0x2b2b2e); w.box(x, 0.2, -128.8, 0.8, 1.5, 0.35, 0x16181a, { solid: false }); }
+    const cols = [0xb5432f, 0x2f6f9f, 0x3f8a5a, 0xd39a2d, 0x8a8f94, 0x7a3f6a];
+    const cont = (x: number, y: number, z: number, c: number, yaw = 0) => { w.box(x, y, z, 6, 2.6, 2.44, c, { yaw, kind: "metal" }); for (let i = -5; i <= 5; i++) { const a = i * 0.54; w.box(x + Math.cos(yaw) * a + Math.sin(yaw) * 1.24, y + 0.15, z - Math.sin(yaw) * a + Math.cos(yaw) * 1.24, 0.12, 2.3, 0.05, new THREE.Color(c).multiplyScalar(0.72).getHex(), { yaw, solid: false }); } };
+    for (let i = 0; i < 16; i++) if (i < 5 || i > 10) { w.tower(-230 + i * 30, 2, -210 - r() * 40, 26, 8 + r() * 16, 20, pick(r, ["#6e6257", "#59636b", "#7b5f50"]), "#ffd890", 0.15); } for (let i = 0; i < 14; i++) w.ball(-420 + i * 65, -6, -330 - r() * 40, 46 + r() * 20, 0x7c8a86, { sy: 0.5 });
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 1 + Math.floor(r() * 3); k++) cont(-52 + i * 13 + r() * 2, 2 + k * 2.6, -166 - r(), pick(r, cols));
+    cont(-34, 2, -152, 0x2f6f9f, 0.2); cont(-34.3, 4.6, -152.2, 0xb5432f, 0.16); cont(26, 2, -156, 0x3f8a5a, -0.12); cont(45, 2, -150, 0xd39a2d, PI / 2); cont(45, 4.6, -150, 0x8a8f94, PI / 2);
+    w.tower(-70, 2, -205, 40, 16, 20, "#6e6257", "#ffd890", 0.18); w.tower(-15, 2, -212, 56, 11, 22, "#59636b", "#ffd890", 0.12); w.tower(50, 2, -208, 46, 20, 20, "#7b5f50", "#ffd890", 0.2);
+    // crane with a container on the hook
+    const cx = 9, cz = -146, y = 0xe0a526; for (const s of [-1, 1]) for (const t of [-1, 1]) w.box(cx + s * 6, 2, cz - 12 + t * 3, 0.7, 24, 0.7, y, { kind: "metal" });
+    w.box(cx, 25.4, cz - 12, 13, 1.1, 7, y, { kind: "metal" }); w.box(cx, 26.5, cz - 1, 1.5, 1.2, 38, y, { kind: "metal" }); w.box(cx, 27.7, cz - 14, 3.4, 2.4, 3.4, 0xf0ead8); w.box(cx, 28.2, cz - 12.2, 2.8, 1.3, 0.2, 0x253844, { solid: false });
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) w.beam([cx + s * 6, 2 + i * 6, cz - 15], [cx + s * 6, 8 + i * 6, cz - 9], 0.12, y);
+    const load = w.mover(cx, 13.5, cz); load.box(0, 0, 0, 6, 2.6, 2.44, 0xb5432f, { kind: "metal" }); for (let i = -5; i <= 5; i++) load.box(i * 0.54, 0.15, 1.24, 0.12, 2.3, 0.05, 0x80301f, { solid: false });
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.4, 6), new THREE.MeshStandardMaterial({ color: 0x1b1b1b })); cable.position.set(cx, 21.9, cz); w.scene.add(cable);
+    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 0.75), new THREE.MeshStandardMaterial({ color: 0xffcf2e, emissive: 0x5a3c00 })); hook.position.set(cx, 17.3, cz); hook.castShadow = true; w.scene.add(hook);
+    const slings = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.7, 5), cable.material); m.position.set(cx + s * 1.25, 16.5, cz); m.rotation.z = s * 1.2; slings.add(m); } w.scene.add(slings);
+    const drop = () => { if (g.vars.drop) return; g.vars.drop = 1; hook.visible = slings.visible = false; hk.dead = cb.dead = true; sound.hit("metal"); };
+    const hk = w.collider(cx, 16.8, cz, 0.8, 1, 0.8, { kind: "metal", onHit: drop }), cb = w.collider(cx, 17.8, cz, 0.24, 8, 0.24, { kind: "metal", onHit: drop });
+    g.vars.drop = 0; w.updaters.push(dt => {
+      if (g.vars.drop !== 1) return; load.vy -= 9.81 * dt; const p = load.group.position;
+      for (const n of g.npcs) if (n.active && Math.abs(n.h.pos.x - p.x) < 3.3 && Math.abs(n.h.pos.z - p.z) < 1.6 && p.y < n.h.pos.y + 1.75) n.crush(g, "crushed");
+      if (p.y <= 2) { p.y = 2; load.vy = 0; g.vars.drop = 2; load.move(0); sound.crash(); g.fx.emit(v3(cx, 2.2, cz + 1.4), 60, 0xb9ae9c, { spread: 5, size: 0.14, life: 1.5, g: 2, grow: 0.7 }); for (const n of g.npcs) if (n.h.pos.distanceTo(p) < 30) n.alert(g); }
+    });
+    // fishing boat
+    const b = w.mover(-24, 0.2, -124); b.box(0, 0, 0, 12, 1.7, 3.8, 0x2d5f86, { kind: "wood" }); b.box(0, 1.7, 0, 12.4, 0.22, 4.1, 0xf0ead8, { kind: "wood" }); b.box(-2.6, 1.9, 0, 3.2, 2.5, 2.6, 0xf4f1e6, { kind: "wood" }); b.box(-2.6, 3, 1.32, 2.4, 0.8, 0.05, 0x243845, { solid: false }); b.box(-2.6, 4.4, 0, 3.6, 0.2, 3, 0xb5432f); b.box(2.4, 1.9, 0, 0.18, 5.4, 0.18, 0x5a4636); b.box(6.2, 0.5, 0, 0.9, 1.4, 2.4, 0x2d5f86, { solid: false });
+    let t0 = 0; w.updaters.push((dt, t) => { b.vy = (Math.sin(t * 0.9) * 0.12 - t0) / Math.max(dt, 0.004); t0 = Math.sin(t * 0.9) * 0.12; b.vy = clamp(b.vy, -0.3, 0.3); });
+    w.cyl(105, 0, -330, 3.2, 5, 34, 0xf0ead8, { seg: 18 }); w.cyl(105, 12, -330, 4.2, 4.6, 7, 0xb5432f, { solid: false, seg: 18 }); w.cyl(105, 34, -330, 2.4, 2.4, 4, 0xffe9a8, { glow: true, solid: false }); w.cyl(105, 38, -330, 0.2, 3, 3, 0xb5432f, { solid: false });
+    for (let i = 0; i < 9; i++) { const q = r(); w.box(-20 + i * 6.3 + q, 2, -161 + r() * 3, 1.1, 1, 1.1, 0x9a6b3c, { yaw: q, kind: "wood" }); }
+    for (const [x, z] of [[-13, -150], [-12.3, -150.4], [-12.8, -149.3]]) g.barrel(x, 2, z);
+    for (let i = -2; i <= 2; i++) { w.cyl(i * 24, 2, -162, 0.09, 0.13, 8, 0x3a3d40); w.box(i * 24, 9.9, -161.2, 0.3, 0.16, 1.9, 0x3a3d40, { solid: false }); w.box(i * 24, 9.8, -160.5, 0.26, 0.1, 0.5, 0xffe2a0, { glow: true, solid: false }); }
+
+    const hv = (o: Look): Look => ({ style: "vest", top: 0xf07a1a, shirt: 0x46525e, pants: 0x2f3a4a, ...o });
+    g.npc({ role: "target", name: "The Smuggler", look: { skin: SKIN[1], hair: 0x2a1d14, beard: 0x2a1d14, hat: "beanie", hatColor: 0xc21f1f, style: "coat", top: 0x17181c, shirt: 0x4c5258, pants: 0x1c1d22, gloves: 0x17130f }, item: "case", at: [-24, 2, -134],
+      steps: [{ at: [-24, 2, -134], face: 0.3, do: "idle", for: 4 }, { at: [-8, 2, -141], face: 0, do: "idle", for: 6 }, { at: [9, 2, -146], face: -0.2, do: "idle", for: 9 }, { at: [24, 2, -140], face: PI / 2, do: "talk", for: 8 }, { at: [9, 2, -146], face: 0.4, do: "idle", for: 8 }], exit: [[12, 2, -152], [16, 2, -163], [16, 2, -190]] });
+    g.npc({ role: "civ", look: hv({ skin: SKIN[2], hat: "hardhat", hatColor: 0xf2f2ee, hair: HAIR[0] }), at: [25.6, 2, -140], face: -PI / 2, steps: [{ do: "talk", for: 12 }, { do: "phone", item: "phone", for: 9 }, { do: "idle", item: null, for: 5 }], exit: [[36, 2, -146], [38, 2, -164]] });
+    g.npc({ role: "civ", look: hv({ skin: SKIN[0], hat: "beanie", hatColor: 0xc21f1f, hair: HAIR[3], beard: HAIR[3] }), at: [-3, 2, -156], steps: [{ at: [-3, 2, -156], face: 0, do: "smoke", item: "cig", for: 9 }, { at: [-19, 2, -154], face: 1, do: "idle", for: 6 }, { at: [6, 2, -157], do: "phone", item: "phone", for: 7 }], exit: [[2, 2, -163], [2, 2, -190]] });
+    g.npc({ role: "civ", look: hv({ skin: SKIN[3], hat: "hardhat", hatColor: 0xf2c230, hair: null }), item: "broom", at: [36, 2, -135], face: 0, steps: [{ do: "sweep", for: 14 }, { at: [32, 2, -136], do: "sweep", for: 9 }, { at: [38, 2, -138], do: "sweep", for: 9 }], exit: [[38, 2, -146], [38, 2, -164]] });
+    g.npc({ role: "guard", name: "Minder", look: { skin: SKIN[2], hair: null, style: "jacket", top: 0x2c2f33, shirt: 0x101113, pants: 0x202226, glasses: true }, item: "pistol", at: [-36, 2, -140], steps: [{ at: [-36, 2, -140], face: 0.6, do: "idle", for: 8 }, { at: [-29, 2, -146], face: 0.8, do: "idle", for: 9 }] });
+  },
+};
+
+/* ================= 2. Rooftop Soirée ================= */
+const soiree: Level = {
+  id: "rooftop", name: "Rooftop Soirée", place: "Downtown, 23:15", hook: "Fourteen guests. One of them is him.",
+  story: "The arms broker never appears in photographs, so all we have is a description from a waiter. Several guests match part of it. Only one matches all of it.",
+  intel: ["White dinner jacket", "Grey hair, and no glasses", "Red scarf", "Two bodyguards in black watch the roof"],
+  challenge: "The short way down: send him off the roof", challengeHint: "He likes the view from the rail",
+  targetsLine: "White jacket, grey hair, no glasses, red scarf", perch: [0, 74, 0], look: [0, 61, -186], arc: [0.3, 0.2], wind: 0, zero: 200, ambience: "party", mags: 2, parapet: 0x3a3d45, raiseTime: 3.2,
+  won3: g => g.targets.some(n => n.seenBody && n.dead),
+  build(g) {
+    const w = g.w, r = seeded(5), Y = 60, Z = -190;
+    w.sky(0x060a1c, 0x2a2350, 0x140f26, { stars: true, sun: v3(0.5, 0.42, -1), sunColor: 0xcfdcff, sunSize: 0.0009 });
+    w.light({ sun: 0xc8d4ff, sunI: 1.5, from: v3(0.5, 0.9, 0.9), at: v3(0, Y, Z), sky: 0x8a86d8, ground: 0x6a4a3a, hemiI: 1.25, range: 32, fog: [0x1d1a3a, 230, 1100] });
+    w.ground(0x0c0d14); w.tower(0, 0, Z, 38, Y - 0.6, 24, "#2b2f3d", "#ffcf87", 0.42); w.box(0, Y - 0.6, Z, 39, 0.6, 25, 0x4a4e5c);
+    for (let i = 0; i < 90; i++) { const a = (r() - 0.5) * 2.1, d = 270 + r() * 520, h = 18 + r() * r() * 120, x = Math.sin(a) * d, z = -Math.cos(a) * d; if (Math.abs(x) < 26 && z > -230) continue; w.tower(x, 0, z, 18 + r() * 24, h, 18 + r() * 24, pick(r, ["#1c2130", "#252031", "#1a2629"]), pick(r, ["#ffd08a", "#bfe0ff"]), 0.34, false); }
+    for (const [x, z, h] of [[-42, -170, 44], [44, -176, 50], [-50, -120, 30], [52, -112, 26], [-46, -230, 72], [47, -236, 66]]) w.tower(x, 0, z, 26, h, 26, "#252031", "#ffd08a", 0.36);
+    w.box(0, 0.02, -168, 300, 0.05, 14, 0x24262e, { solid: false }); for (let i = -14; i < 14; i++) w.box(i * 9, 0.08, -168, 3, 0.03, 0.3, 0xd8d2b0, { solid: false });
+    // deck
+    w.box(0, Y, Z, 36, 0.06, 22, 0x7d5a3c, { kind: "wood" }); for (let i = -10; i <= 10; i++) w.box(0, Y + 0.06, Z + i, 36, 0.004, 0.04, 0x5c4029, { solid: false });
+    const rail = (x1: number, z1: number, x2: number, z2: number) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.round(L / 2); w.beam([x1, Y + 1.02, z1], [x2, Y + 1.02, z2], 0.035, 0xd8dbe4); for (let i = 0; i <= n; i++) w.box(x1 + (x2 - x1) * i / n, Y, z1 + (z2 - z1) * i / n, 0.05, 1.02, 0.05, 0xaeb2c0, { solid: false }); w.beam([x1, Y + 0.55, z1], [x2, Y + 0.55, z2], 0.012, 0xaeb2c0); };
+    rail(-18.6, Z + 11.8, 18.6, Z + 11.8); rail(-18.6, Z - 11.8, 18.6, Z - 11.8); rail(-18.6, Z - 11.8, -18.6, Z + 11.8); rail(18.6, Z - 11.8, 18.6, Z + 11.8);
+    // bar, pool, booth, lights
+    w.box(-12, Y, Z - 7, 7, 1.1, 0.9, 0x2a1b14, { kind: "wood" }); w.box(-12, Y + 1.1, Z - 7, 7.3, 0.07, 1.15, 0xe8dcc4, { kind: "wood" }); w.box(-12, Y + 0.2, Z - 6.52, 6.6, 0.1, 0.05, 0xff5fa2, { glow: true, solid: false }); w.box(-12, Y, Z - 9.6, 7, 2.8, 0.35, 0x1c1420, { kind: "wood" }); for (let k = 0; k < 2; k++) { w.box(-12, Y + 1.25 + k * 0.7, Z - 9.35, 6.6, 0.05, 0.3, 0xffc27a, { glow: true, solid: false }); for (let i = 0; i < 15; i++) w.cyl(-15 + i * 0.43, Y + 1.3 + k * 0.7, Z - 9.3, 0.03, 0.06, 0.36, pick(r, [0x3a7d44, 0xb5732a, 0x9fc6d8, 0x7a2130]), { solid: false, seg: 7 }); }
+    w.box(6, Y + 0.02, Z - 4.5, 11, 0.12, 5.6, 0xcfd3dc); w.box(6, Y + 0.13, Z - 4.5, 10.2, 0.03, 4.8, 0x2fd4e6, { glow: true, solid: false });
+    w.box(14.5, Y, Z - 9, 3.6, 1.15, 1, 0x15151d); w.box(14.5, Y + 0.3, Z - 8.48, 3.2, 0.5, 0.04, 0x7a4dff, { glow: true, solid: false }); for (const s of [-1, 1]) w.box(14.5 + s * 2.6, Y, Z - 9.4, 0.9, 1.9, 0.8, 0x101016);
+    for (const [x, z] of [[-17, 9], [17, 9], [-17, -10], [0, -10.5], [17, 0]]) { w.box(x, Y, Z + z, 1.1, 0.7, 1.1, 0x2c2f38); for (let i = 0; i < 5; i++) w.ball(x + (r() - 0.5) * 0.8, Y + 1.1 + r() * 0.8, Z + z + (r() - 0.5) * 0.8, 0.42, pick(r, [0x2f6b3f, 0x3f7f45, 0x27573a]), { ico: true }); }
+    for (const [x, z] of [[-6, 3], [2.5, 6.5], [10, 4]]) { w.cyl(x, Y, Z + z, 0.05, 0.05, 1.05, 0x9aa0ad); w.cyl(x, Y + 1.05, Z + z, 0.42, 0.42, 0.04, 0xe8dcc4); w.ball(x, Y + 1.15, Z + z, 0.07, 0xffc86a, { glow: true }); }
+    w.box(13.5, Y, Z + 7.4, 3.4, 0.45, 1, 0xb8a58a); w.box(13.5, Y + 0.45, Z + 6.98, 3.4, 0.5, 0.25, 0xb8a58a);
+    for (const z of [-11, 0, 11]) { for (const x of [-18.4, 18.4]) w.cyl(x, Y, Z + z, 0.05, 0.06, 4.2, 0x20232b, { solid: false }); for (let i = 0; i < 24; i++) { const u = i / 23, x = -18.4 + 36.8 * u, y = Y + 4.1 - Math.sin(u * PI * 3) ** 2 * 0.7; w.ball(x, y, Z + z, 0.075, 0xffdf9a, { glow: true }); if (i < 23) { const v = (i + 1) / 23; w.beam([x, y + 0.07, Z + z], [-18.4 + 36.8 * v, Y + 4.17 - Math.sin(v * PI * 3) ** 2 * 0.7, Z + z], 0.012, 0x15161c); } } }
+    const door: XYZ[] = [[-17, Y, Z - 5], [-17, Y, Z - 8.6]]; w.box(-16.9, Y, Z - 10.4, 3, 3, 2, 0x3a3e4b); w.box(-16.9, Y, Z - 9.38, 1.3, 2.3, 0.06, 0xffc27a, { glow: true, solid: false });
+
+    const T: XYZ = [4, Y, Z + 11.35];
+    g.npc({ role: "target", name: "The Broker", look: { skin: SKIN[1], hair: 0x9a9da2, style: "jacket", top: 0xf4f1ea, shirt: 0x16171b, pants: 0x15161a, scarf: 0xb3151f }, item: "glass", at: [-9, Y, Z - 5.4],
+      steps: [{ at: [-9, Y, Z - 5.6], face: PI, do: "drink", for: 9 }, { at: [-5.2, Y, Z + 3.4], face: -1.9, do: "talk", for: 10 }, { at: T, face: 0, do: "rail", for: 13, edge: true }, { at: [9.2, Y, Z + 4.7], face: 1.9, do: "drink", for: 9 }, { at: [2, Y, Z + 1], face: 0.5, do: "phone", item: "phone", for: 7 }, { at: [2, Y, Z + 1.2], item: "glass", do: "idle", for: 1 }], exit: door });
+    const guest = (look: Look, at: XYZ, steps: Step[], item: Item | null = null) => g.npc({ role: "civ", look, at, item: item ?? undefined, face: steps[0]?.face ?? 0, steps, exit: door });
+    const wj = { style: "jacket" as const, top: 0xf4f1ea, shirt: 0x16171b, pants: 0x15161a };
+    guest({ ...wj, skin: SKIN[1], hair: 0x9a9da2, glasses: true, scarf: 0xb3151f }, [-6.9, Y, Z + 3], [{ face: 1.7, do: "talk", for: 14 }, { at: [-14, Y, Z + 5], face: 0, do: "drink", for: 10 }, { at: [-6.9, Y, Z + 3], face: 1.7, do: "talk", for: 12 }], "glass");      // glasses
+    guest({ ...wj, skin: SKIN[0], hair: 0x1c1512, scarf: 0xb3151f }, [11, Y, Z + 3.2], [{ face: -0.9, do: "talk", for: 15 }, { at: [16.6, Y, Z + 3], face: PI / 2, do: "phone", item: "phone", for: 9 }, { at: [11, Y, Z + 3.2], face: -0.9, item: "glass", do: "drink", for: 12 }], "glass");      // dark hair
+    guest({ ...wj, skin: SKIN[1], hair: 0x9a9da2, tie: 0x23407a }, [2, Y, Z + 7.6], [{ face: 2.4, do: "drink", for: 18 }, { at: [-12, Y, Z + 11.2], face: 0, do: "rail", for: 12 }, { at: [2, Y, Z + 7.6], face: 2.4, do: "talk", for: 12 }], "glass");      // no scarf
+    guest({ style: "dress", top: 0x1f9b7a, skin: SKIN[2], hair: 0x1c1512, hairStyle: "long" }, [3.3, Y, Z + 6], [{ face: -0.6, do: "talk", for: 20 }]);
+    guest({ style: "dress", top: 0xd23a6b, skin: SKIN[0], hair: 0xb98a4a, hairStyle: "bun" }, [-5.9, Y, Z + 1.9], [{ face: 0.2, do: "drink", for: 20 }], "glass");
+    guest({ style: "dress", top: 0xe5b53a, skin: SKIN[4], hair: 0x1c1512, hairStyle: "bun" }, [12.5, Y, Z - 5.2], [{ face: 1.2, do: "dance", for: 30 }]);
+    guest({ style: "shirt", top: 0x3a6fd0, skin: SKIN[3], hair: 0x1c1512, pants: 0x22242c }, [14.1, Y, Z - 5], [{ face: -1.4, do: "dance", for: 30 }]);
+    guest({ style: "shirt", top: 0x7a4dff, skin: SKIN[0], hair: 0x7a2e18, beard: 0x7a2e18, hat: "cap", hatColor: 0x15151d }, [14.5, Y, Z - 9.9], [{ face: 0, do: "dance", for: 60 }]);
+    guest({ style: "jacket", top: 0x1c1d24, shirt: 0xffffff, tie: 0x1c1d24, skin: SKIN[2], hair: 0x1c1512 }, [-12, Y, Z - 8.3], [{ face: 0, do: "cook", for: 14 }, { at: [-14, Y, Z - 8.3], face: 0, do: "cook", for: 9 }]);
+    guest({ style: "jacket", top: 0x7a2130, shirt: 0xffffff, skin: SKIN[3], hair: null, beard: 0x1c1512 }, [13.2, Y + 0, Z + 7.5], [{ face: 0, do: "sit", for: 60 }]);
+    guest({ style: "dress", top: 0xf0eee8, skin: SKIN[1], hair: 0x6b4423, hairStyle: "long", scarf: 0xb3151f }, [-12.6, Y, Z - 5.7], [{ face: PI, do: "drink", for: 16 }, { at: [-15, Y, Z + 1], face: 0.4, do: "phone", item: "phone", for: 12 }], "glass");
+    const bg = { style: "jacket" as const, top: 0x0f1013, shirt: 0xf4f4f4, tie: 0x0f1013, pants: 0x0f1013, glasses: true };
+    g.npc({ role: "guard", look: { ...bg, skin: SKIN[2], hair: null }, item: "pistol", at: [-1, Y, Z - 1.5], steps: [{ at: [-1, Y, Z - 1.5], face: 0, do: "idle", for: 9 }, { at: [-10, Y, Z + 0.5], face: 0.8, do: "idle", for: 9 }, { at: [2.5, Y, Z + 3], face: 0.5, do: "idle", for: 6 }] });
+    g.npc({ role: "guard", look: { ...bg, skin: SKIN[0], hair: 0x1c1512 }, item: "pistol", at: [16.6, Y, Z + 9.6], steps: [{ face: -2.2, do: "idle", for: 12 }, { at: [16.6, Y, Z + 1], face: -1.7, do: "idle", for: 12 }] });
+  },
+};
+
+/* ================= 3. Rear Window ================= */
+const rearWindow: Level = {
+  id: "windows", name: "Rear Window", place: "Apartment block, 21:30", hook: "Twenty windows, four killers.",
+  story: "A cell of four is hiding among ordinary tenants. They have no uniform, so judge them by what they are doing. They check in with each other by radio, and if one doesn't answer, the rest vanish.",
+  intel: ["One is cleaning a rifle", "One watches the street with binoculars", "Two share a room with a map on the wall: one on the radio, one with a pistol", "A camera, a frying pan or a guitar is not a weapon"],
+  challenge: "Lights out: all four with headshots", targetsLine: "Rifle cleaner, lookout, radio man, gunman", perch: [0, 15, 0], look: [0, 9.4, -150], arc: [0.2, 0.13], wind: 0, zero: 150, ambience: "city", mags: 2, parapet: 0x4b3b34, raiseTime: 3.4, shock: 2.8,
+  won3: g => g.stats.heads >= 4,
+  build(g) {
+    const w = g.w, r = seeded(21), Z = -150, RW = 5.2, RH = 3.3, D = 5, COLS = 5, ROWS = 4, BR = 0x6d3f33;
+    w.sky(0x0a1026, 0x2c2a4a, 0x15121f, { stars: true }); w.light({ sun: 0xffe2c0, sunI: 1.9, from: v3(0.12, 0.2, 1), at: v3(0, 7, Z), sky: 0xaab0e0, ground: 0x6a5648, hemiI: 0.95, range: 24, fog: [0x1a1830, 200, 800] });
+    w.ground(0x23242b); const W = COLS * RW, X0 = -W / 2;
+    for (let i = 0; i < 34; i++) { const x = (r() - 0.5) * 560, z = -210 - r() * 260; w.tower(x, 0, z, 20 + r() * 20, 14 + r() * 50, 20, pick(r, ["#231d2a", "#1d2230"]), "#ffcf87", 0.3, false); }
+    w.tower(-36, 0, Z - 6, 40, 19, 16, "#3a2a28", "#ffcf87", 0.32); w.tower(36, 0, Z - 6, 40, 22, 16, "#33303a", "#ffcf87", 0.3);
+    w.box(0, 0.02, Z + 13, 300, 0.04, 13, 0x34363f, { solid: false }); w.box(0, 0.03, Z + 5.5, 300, 0.1, 3, 0x5a5c66, { solid: false }); for (let i = -14; i < 14; i++) w.box(i * 7, 0.07, Z + 13, 3, 0.02, 0.25, 0xd8d2b0, { solid: false });
+    for (let i = 0; i < 9; i++) { const x = -34 + i * 8.5, z = Z + 7; if (Math.abs(x) < 14) continue; w.cyl(x, 0, z, 0.14, 0.2, 3, 0x3a2a20, { solid: false }); w.ball(x, 4.3, z, 1.7, 0x2f5a3c, { ico: true }); }
+    for (let i = 0; i < 22; i++) { const x = (i % 2 ? 1 : -1) * (26 + r() * 70), z = -26 - Math.floor(i / 2) * 9; w.tower(x, 0, z, 20, 4 + r() * 6, 13, pick(r, ["#231d2a", "#2a2230", "#1d2230"]), "#ffcf87", 0.25, false); } for (let i = 0; i < 9; i++) { w.tower(-16 + (i % 3) * 16, 0, -62 - Math.floor(i / 3) * 22, 13, 3 + r() * 2.5, 12, "#2a2230", "#ffcf87", 0.3, false); }
+    // shell: floors, party walls, brick piers
+    for (let j = 0; j <= ROWS; j++) w.box(0, 1 + j * RH - 0.3, Z, W + 0.6, 0.3, D, 0x8a7a6a); w.box(0, 0, Z, W + 0.6, 0.75, D + 0.5, 0x4a3029); w.box(0, 1 + ROWS * RH, Z, W + 1.4, 1, D + 0.8, 0x4a3029);
+    for (let i = 0; i <= COLS; i++) { w.box(X0 + i * RW, 1, Z, 0.24, ROWS * RH, D, 0x8a7a6a); w.box(X0 + i * RW, 1, Z + D / 2 + 0.1, 0.8, ROWS * RH, 0.35, BR); }
+    for (let j = 0; j <= ROWS; j++) w.box(0, 1 + j * RH - 0.42, Z + D / 2 + 0.1, W, 0.62, 0.32, BR, { solid: j > 0 });
+    // fire escape on the left
+    for (let j = 1; j < ROWS; j++) { w.box(X0 - 1.4, 1 + j * RH, Z + D / 2 + 1, 2.4, 0.08, 1.4, 0x1b1d20); w.beam([X0 - 2.4, 1 + (j - 1) * RH, Z + 3.4], [X0 - 0.5, 1 + j * RH, Z + 3.4], 0.05, 0x1b1d20); }
+    w.cyl(-15.6, 0, Z + 9, 0.08, 0.1, 5, 0x1b1d20); w.ball(-15.6, 5.1, Z + 9, 0.26, 0xffe0a0, { glow: true }); w.box(6, 0, Z + 10, 4.2, 1, 1.8, 0x2f6f9f, { kind: "metal" }); w.box(6, 1, Z + 10, 2.4, 0.6, 1.6, 0x18222b, { kind: "metal" }); for (const s of [-1, 1]) w.cyl(6 + s * 1.4, 0, Z + 10.9, 0.34, 0.34, 0.6, 0x111111, { solid: false });
+    const room = (i: number, j: number, wall: number, floor: number, opt: { dark?: boolean; blind?: number } = {}) => {
+      const x = X0 + (i + 0.5) * RW, y = 1 + j * RH, k = opt.dark ? 0.16 : 1, c = (h: number) => new THREE.Color(h).multiplyScalar(k).getHex();
+      w.box(x, y, Z - D / 2, RW, RH, 0.2, c(wall)); w.box(x, y, Z, RW - 0.26, 0.02, D, c(floor), { solid: false }); w.box(x + 1.7, y, Z - D / 2 + 0.13, 0.95, 2.15, 0.06, c(0x6b4a30), { solid: false });
+      if (!opt.dark) { w.cyl(x, y + RH - 0.75, Z - 0.5, 0.05, 0.3, 0.24, 0xffe3ae, { glow: true, solid: false }); w.beam([x, y + RH - 0.52, Z - 0.5], [x, y + RH - 0.3, Z - 0.5], 0.012, 0x222222); }
+      if (opt.blind) for (let q = 0; q < opt.blind; q++) w.box(x, y + RH - 0.62 - q * 0.17, Z + D / 2 - 0.12, RW - 0.9, 0.11, 0.03, c(0xe8e0d0), { solid: false });
+      w.glass(x, y + 0.2, Z + D / 2 + 0.02, RW - 0.8, RH - 0.72, 0.04, 0x9fc8ff, 0.1, () => { for (const n of g.npcs) if (n.active && Math.abs(n.h.pos.x - x) < RW / 2 && Math.abs(n.h.pos.y - y) < 1) n.alert(g, 0.35); }); w.box(x - 1.35, y + 0.2, Z + D / 2 + 0.05, 0.07, RH - 0.72, 0.07, 0xe8e0d0, { solid: false });
+      return { x, y, at: (dx: number, dz: number): XYZ => [x + dx, y, Z + dz], door: [[x + 1.7, y, Z - D / 2 + 0.7]] as XYZ[] };
+    };
+    const table = (x: number, y: number, z: number, wd: number, d: number, c = 0x8a5a34, h = 0.74) => { w.box(x, y + h - 0.05, z, wd, 0.05, d, c, { kind: "wood" }); for (const s of [-1, 1]) for (const t of [-1, 1]) w.box(x + s * (wd / 2 - 0.05), y, z + t * (d / 2 - 0.05), 0.05, h - 0.05, 0.05, c, { solid: false }); };
+    const chair = (x: number, y: number, z: number, c = 0x5a3d26, back = -1) => { w.box(x, y, z, 0.44, 0.44, 0.44, c, { solid: false }); w.box(x, y + 0.44, z + back * 0.2, 0.44, 0.5, 0.05, c, { solid: false }); };
+    const pic = (x: number, y: number, c: number, wd = 0.8, h = 0.6) => { w.box(x, y, Z - D / 2 + 0.12, wd + 0.08, h + 0.08, 0.03, 0x2a1d14, { solid: false }); w.box(x, y + 0.04, Z - D / 2 + 0.15, wd, h, 0.02, c, { solid: false }); };
+    const civ = (look: Look, at: XYZ, steps: Step[], item?: Item) => g.npc({ role: "civ", look, at, face: steps[0].face ?? 0, steps, item, stay: true });
+    const bad = (name: string, look: Look, at: XYZ, steps: Step[], item: Item, exit: XYZ[]) => g.npc({ role: "target", name, look, at, face: steps[0].face ?? 0, steps, item, exit, armed: false });
+    const S = (p: Pose, face = 0, t = 20): Step[] => [{ face, do: p, for: t }];
+    let q = room(0, 0, 0xd9c08a, 0x7a5236); table(q.x, q.y, Z, 1.3, 0.8); chair(q.x - 1, q.y, Z, 0x5a3d26, 0); chair(q.x + 1, q.y, Z, 0x5a3d26, 0); pic(q.x - 1, q.y + 1.4, 0x3a7d74); w.ball(q.x, q.y + 0.85, Z, 0.07, 0xffc86a, { glow: true }); civ({ style: "shirt", top: 0x8a2f3a, skin: SKIN[1], hair: HAIR[1] }, q.at(-1, 0), S("sit", PI / 2)); civ({ style: "dress", top: 0x3a6fa0, skin: SKIN[0], hair: HAIR[3], hairStyle: "long" }, q.at(1, 0), S("sit", -PI / 2));
+    q = room(1, 0, 0x9fb8a8, 0x6a5a4a); table(q.x - 0.4, q.y, Z + 0.7, 2, 0.7, 0xd8d4cc, 0.9); w.box(q.x - 0.4, q.y, Z - 2.1, 2.6, 0.9, 0.6, 0xe8e4dc); w.box(q.x - 0.9, q.y + 0.9, Z - 2.1, 0.6, 0.03, 0.5, 0x1c1e20, { solid: false }); w.box(q.x - 0.4, q.y + 1.7, Z - 2.2, 2.4, 0.6, 0.4, 0xe8e4dc, { solid: false }); civ({ style: "shirt", top: 0xf4f4f0, skin: SKIN[2], hair: HAIR[0], beard: HAIR[0], hat: "chef", hatColor: 0xffffff }, q.at(-0.4, 0.1), S("cook"), "pan");
+    q = room(2, 0, 0x5a5468, 0x4a3a34, { blind: 13 }); civ({ style: "shirt", top: 0x46525e, skin: SKIN[3], hair: HAIR[0] }, q.at(-0.6, -1), S("sit", 0.4)); chair(q.x - 0.6, q.y, Z - 1.1);
+    q = room(3, 0, 0xc98d7a, 0x7a5236); civ({ style: "shirt", top: 0x22242c, skin: SKIN[4], hair: HAIR[0] }, q.at(-0.3, 0.2), S("guitar", 0.35), "guitar"); w.cyl(q.x - 0.35, q.y, Z + 0.1, 0.22, 0.22, 0.44, 0x5a3d26, { solid: false }); w.box(q.x + 1.2, q.y, Z - 1, 0.7, 0.9, 0.5, 0x15161a); pic(q.x - 1, q.y + 1.3, 0xe5b53a, 0.6, 0.8);
+    q = room(4, 0, 0x6a7a94, 0x5a4a3a, { blind: 3 }); table(q.x, q.y, Z - 1.4, 1.6, 0.7); chair(q.x, q.y, Z - 1.9); w.box(q.x, q.y + 0.76, Z - 1.25, 0.6, 0.38, 0.03, 0x15161a, { solid: false }); civ({ style: "shirt", top: 0x7a9a4a, skin: SKIN[0], hair: HAIR[2], glasses: true }, q.at(0, -1.95), S("type"));
+    q = room(0, 1, 0x7f8a72, 0x5a4a3a, { blind: 4 }); const rifle = q; table(q.x - 0.2, q.y, Z + 0.35, 1.7, 0.7, 0x4a3a2c); w.box(q.x - 0.35, q.y + 0.74, Z + 0.35, 0.9, 0.05, 0.06, 0x111214, { solid: false }); w.box(q.x - 0.85, q.y + 0.73, Z + 0.35, 0.26, 0.09, 0.05, 0x3b2a1b, { solid: false }); w.box(q.x + 0.32, q.y + 0.74, Z + 0.4, 0.2, 0.03, 0.24, 0xc9b27a, { solid: false }); chair(q.x - 0.2, q.y, Z - 0.35); bad("The Armourer", { style: "shirt", top: 0x4a4f42, skin: SKIN[1], hair: null, beard: HAIR[1] }, q.at(-0.2, -0.4), S("clean"), "brush", rifle.door);
+    q = room(1, 1, 0xe0d4c0, 0x9a7a54); table(q.x + 0.5, q.y, Z - 0.6, 0.1, 0.1, 0xb08850, 1); w.box(q.x + 0.5, q.y + 0.9, Z - 0.6, 0.9, 1.1, 0.04, 0xf4f0e4); w.box(q.x + 0.42, q.y + 1.1, Z - 0.565, 0.4, 0.5, 0.02, 0x3a8fd5, { solid: false }); w.box(q.x + 0.66, q.y + 1.3, Z - 0.56, 0.25, 0.3, 0.02, 0xe5533a, { solid: false }); civ({ style: "shirt", top: 0x9fc6d8, skin: SKIN[0], hair: HAIR[5], hairStyle: "bun" }, q.at(-0.45, -0.3), S("paint", 1.2), "brush"); pic(q.x - 1.2, q.y + 1.3, 0xb0486a);
+    q = room(2, 1, 0xb07a5a, 0x6a4a34); civ({ style: "dress", top: 0xe5533a, skin: SKIN[3], hair: HAIR[0], hairStyle: "long" }, q.at(-0.7, 0.4), S("dance", 0.7)); civ({ style: "shirt", top: 0xf0d8a0, skin: SKIN[2], hair: HAIR[0] }, q.at(0.6, 0.5), S("dance", -0.7)); w.box(q.x - 1.8, q.y, Z - 1.6, 0.7, 1, 0.5, 0x3a2a20); w.ball(q.x - 1.8, q.y + 1.2, Z - 1.6, 0.16, 0xff8a5a, { glow: true });
+    q = room(3, 1, 0x4a4a5a, 0x3a3a40, { dark: true });
+    q = room(4, 1, 0xa8a090, 0x6a5a4a); w.cyl(q.x + 0.1, q.y, Z + 1.2, 0.02, 0.02, 1.35, 0x1b1d20, { solid: false }); w.beam([q.x - 0.3, q.y, Z + 1.5], [q.x + 0.1, q.y + 1.3, Z + 1.2], 0.02, 0x1b1d20); w.beam([q.x + 0.5, q.y, Z + 1.5], [q.x + 0.1, q.y + 1.3, Z + 1.2], 0.02, 0x1b1d20); w.box(q.x + 0.1, q.y + 1.35, Z + 1.2, 0.18, 0.15, 0.12, 0x111214, { solid: false }); w.cyl(q.x + 0.1, q.y + 1.36, Z + 1.3, 0.045, 0.045, 0.1, 0x222222, { solid: false }); civ({ style: "vest", top: 0x8a7a54, shirt: 0xd8d4cc, skin: SKIN[1], hair: HAIR[4], glasses: true }, q.at(0.1, 0.65), S("cook"));      // photographer with a tripod: a decoy
+    q = room(0, 2, 0xd08aa0, 0x9a7a6a); civ({ style: "shirt", top: 0xf0eee8, skin: SKIN[0], hair: HAIR[1] }, q.at(0, 0.3), [{ at: [q.x - 1.4, q.y, Z + 0.3], do: "phone", item: "phone", for: 5 }, { at: [q.x + 1.2, q.y, Z + 0.3], do: "phone", for: 5 }]); w.box(q.x - 1, q.y, Z - 1.7, 2, 0.5, 1.1, 0xf0e4d8); pic(q.x - 1, q.y + 1.5, 0x4a6fa0);
+    q = room(1, 2, 0x5f6a5a, 0x4a4036, { blind: 2 }); const hq = q; w.box(q.x - 0.6, q.y + 1, Z - D / 2 + 0.13, 1.9, 1.25, 0.03, 0xe8dcb4, { solid: false }); for (let k = 0; k < 7; k++) { const a = q.x - 1.35 + r() * 1.5, b = q.y + 1.12 + r(); w.box(a, b, Z - D / 2 + 0.16, 0.07, 0.07, 0.03, 0xd21f1f, { solid: false }); w.beam([a, b, Z - D / 2 + 0.17], [q.x - 0.6, q.y + 1.6, Z - D / 2 + 0.17], 0.007, 0xd21f1f); }
+    table(q.x - 1, q.y, Z - 0.9, 1.3, 0.7, 0x4a3a2c); w.box(q.x - 1, q.y + 0.74, Z - 0.9, 0.55, 0.3, 0.3, 0x2f3a2f, { solid: false }); w.ball(q.x - 0.85, q.y + 0.95, Z - 0.73, 0.02, 0xff3a2a, { glow: true });
+    bad("The Handler", { style: "jacket", top: 0x3a3f46, shirt: 0x8a8f94, skin: SKIN[2], hair: HAIR[0] }, q.at(-0.9, -0.2), S("radio", 0.3), "radio", hq.door); bad("The Gunman", { style: "jacket", top: 0x5a3a24, shirt: 0x1c1d22, skin: SKIN[0], hair: HAIR[3] }, q.at(1.1, 0.5), [{ at: [q.x + 1.3, q.y, Z + 0.6], face: 0, do: "idle", for: 5 }, { at: [q.x + 0.4, q.y, Z + 1.1], face: -0.4, do: "idle", for: 6 }], "pistol", hq.door);
+    q = room(2, 2, 0x4a5a6a, 0x3a3a40, { dark: true }); q = room(3, 2, 0xc8b8d8, 0x8a6a54); for (let k = 0; k < 3; k++) w.box(q.x - 1.4 + k * 0.9, q.y, Z - 2.1, 0.8, 2.1, 0.35, 0x6b4a30); for (let k = 0; k < 26; k++) w.box(q.x - 1.68 + (k % 13) * 0.2, q.y + 0.9 + (k > 12 ? 0.6 : 0), Z - 1.92, 0.09, 0.3, 0.05, pick(r, [0xb5432f, 0x2f6f9f, 0xe5b53a, 0x3f8a5a]), { solid: false }); civ({ style: "shirt", top: 0x6a4a8a, skin: SKIN[1], hair: HAIR[4], hairStyle: "bun", glasses: true }, q.at(0.2, 0.2), S("sit", -0.3)); w.box(q.x + 0.2, q.y, Z + 0.1, 0.8, 0.46, 0.7, 0x8a3a4a, { solid: false }); w.box(q.x + 0.25, q.y + 0.4, Z - 0.28, 0.8, 0.8, 0.16, 0x8a3a4a, { solid: false });
+    q = room(4, 2, 0x7a6a5a, 0x4a4036, { blind: 6 }); bad("The Lookout", { style: "sweater" as never, top: 0x23303a, skin: SKIN[1], hat: "cap", hatColor: 0x1c1d22, hair: HAIR[0] }, q.at(-0.5, 1.2), [{ face: 0.25, do: "binoc", for: 9 }, { face: -0.35, do: "binoc", for: 8 }], "binoc", q.door);
+    q = room(0, 3, 0x4a4a5a, 0x3a3a40, { dark: true }); q = room(1, 3, 0xf0d8a0, 0x9a7a54); civ({ style: "shirt", top: 0x2fa08a, skin: SKIN[4], hair: HAIR[0] }, q.at(0, 0.6), S("sweep"), "broom"); pic(q.x - 0.8, q.y + 1.4, 0x7a4dff);
+    q = room(2, 3, 0x8ab0c8, 0x6a5a4a); civ({ style: "robe", top: 0xf0eee8, skin: SKIN[0], hair: HAIR[3], hairStyle: "bun" }, q.at(-0.4, 0.5), S("pray", 0)); w.box(q.x - 0.4, q.y + 0.02, Z + 0.5, 0.7, 0.02, 1.6, 0x7a4dff, { solid: false });
+    q = room(3, 3, 0x9a8a6a, 0x6a4a34, { blind: 13 }); q = room(4, 3, 0x7ab08a, 0x7a5236); civ({ style: "shirt", top: 0xd23a6b, skin: SKIN[2], hair: HAIR[0], hairStyle: "long" }, q.at(-0.4, 0.7), S("binoc", 0.6), "phone"); pic(q.x - 0.9, q.y + 1.4, 0xe5b53a);
+    g.vars.radio = 50;
+  },
+  update(g, dt) {
+    if (g.phase !== "play" || g.alarm || !g.left) return; g.vars.radio -= dt;
+    if (g.vars.radio <= 0) { if (g.targets.some(n => n.dead || n.state === "alert")) g.raiseAlarm(null, "Someone missed the radio check!"); else g.message("They checked in. All four answered", "warn"); g.vars.radio = 50; }
+  },
+};
+
+/* ================= 4. For Whom the Bell Tolls ================= */
+const bell: Level = {
+  id: "bell", name: "For Whom the Bell Tolls", place: "Mountain monastery, 07:00", hook: "Your rifle is loud. The bell is louder.",
+  story: "A warlord and his three lieutenants have taken over a monastery. The suppressor is gone, and the valley carries every sound. Fire only while the bell is ringing.",
+  intel: ["Four targets, all in black berets", "Soldiers in helmets guard them: the first head shot only knocks the helmet off", "The monks in brown robes are hostages. They won't give you away", "It is a long shot with wind. Watch the arrow"],
+  challenge: "Perfect cover: every shot under the bell", targetsLine: "Black berets", perch: [0, 72, 0], look: [0, 44, -372], arc: [0.17, 0.11], loud: true, wind: 3.2, windGust: 1.3, zero: 350, ambience: "wind", mags: 4, parapet: 0x8a8a88, raiseTime: 7, shock: 6.5, sight: 15, guardAim: 0.16,
+  won3: g => g.stats.heardShots === 0,
+  build(g) {
+    const w = g.w, r = seeded(33), Z = -372, ST = 0xb8a88e, TL = 0xa4553a; w.groundY = -40;
+    w.sky(0x4f86c6, 0xdce9f2, 0xb7c6cf, { sun: v3(0.6, 0.5, -0.8), sunColor: 0xfff0d0 }); w.light({ sun: 0xfff0d8, sunI: 3.2, from: v3(0.55, 0.75, 0.6), at: v3(0, 40, Z), sky: 0xcfe0f5, ground: 0x8a7f6c, hemiI: 1.1, range: 48, fog: [0xd3e2ec, 420, 1700] }); w.ground(0x5f7352);
+    const peak = (x: number, z: number, rad: number, h: number, c: number, cap = true) => { const g1 = new THREE.ConeGeometry(rad, h, 9, 5), p = g1.attributes.position; for (let i = 0; i < p.count; i++) { const f = 1 - (p.getY(i) + h / 2) / h, k = Math.sin(p.getX(i) * 12.9 + p.getZ(i) * 7.3) * 0.13 * f; p.setXYZ(i, p.getX(i) * (1 + k), p.getY(i) + k * h * 0.25, p.getZ(i) * (1 - k)); } g1.computeVertexNormals(); w.parts.at(g1, c, x, h / 2 - 40, z, 0, x); if (cap) { const g2 = new THREE.ConeGeometry(rad * 0.3, h * 0.3, 9); w.parts.at(g2, 0xf4f8fc, x, h - h * 0.15 - 38, z, 0, x); } };
+    for (let i = 0; i < 16; i++) peak(-900 + i * 120 + r() * 50, -900 - r() * 420, 170 + r() * 110, 230 + r() * 230, 0x7d8b94); for (let i = 0; i < 10; i++) peak((i - 4.5) * 105, -560 - r() * 100, 95, 85 + r() * 60, 0x5f7058, false);
+    // the rock and its terraces
+    const rock = new THREE.CylinderGeometry(52, 76, 72, 13, 3), rp = rock.attributes.position; for (let i = 0; i < rp.count; i++) { const k = 1 + Math.sin(rp.getX(i) * 3.1 + rp.getY(i)) * 0.05; rp.setX(i, rp.getX(i) * k); rp.setZ(i, rp.getZ(i) * k * 0.6); } rock.computeVertexNormals(); w.parts.at(rock, 0x8b8272, 0, -4.2, Z - 12);
+    w.box(0, 28, Z + 2, 66, 4, 24, ST); w.box(0, 32, Z - 13, 62, 4, 14, ST); w.box(-13, 36, Z - 22, 40, 4, 14, ST);
+    const wall = (x: number, y: number, z: number, wd: number) => { w.box(x, y, z, wd, 0.55, 0.45, 0xc9baa0); for (let i = 0; i < wd / 1.2; i++) w.box(x - wd / 2 + 0.4 + i * 1.2, y + 0.55, z, 0.6, 0.3, 0.45, 0xc9baa0, { solid: false }); };
+    wall(-21, 32, Z + 13.6, 22); wall(20, 32, Z + 13.6, 24); wall(-20, 36, Z - 6.3, 20); wall(14, 36, Z - 6.3, 30);
+    const house = (x: number, y: number, z: number, wd: number, h: number, d: number, dome = false) => { w.box(x, y, z, wd, h, d, 0xd8cbb2); for (let i = 0; i < Math.floor(wd / 2.2); i++) { const a = x - wd / 2 + 1.1 + i * 2.2; w.box(a, y + h * 0.5, z + d / 2 + 0.02, 0.6, 1.1, 0.05, 0x3a3630, { solid: false }); w.box(a, y + h * 0.5 - 0.1, z + d / 2 + 0.06, 0.8, 0.1, 0.16, ST, { solid: false }); } if (dome) { w.cyl(x, y + h, z, 3.1, 3.2, 1.3, 0xd8cbb2, { seg: 20 }); w.ball(x, y + h + 1.2, z, 3.1, 0x4f7f8a, { sy: 0.95 }); w.cyl(x, y + h + 4, z, 0.05, 0.05, 1.6, 0xe6c04a, { solid: false }); } else { const g2 = new THREE.ConeGeometry(wd * 0.74, 2.2, 4); w.parts.at(g2, TL, x, y + h + 1.1, z, 0, PI / 4, 0, 1, 1, d / wd); } };
+    house(-25, 36, Z - 14, 10, 5, 6); house(16, 36, Z - 15.4, 13, 6, 7, true); house(-22, 40, Z - 24, 12, 5.5, 6); house(27, 36, Z - 14, 7, 4.4, 5); house(-27, 32, Z - 2, 7, 4, 5);
+    // stairs
+    for (let i = 0; i < 10; i++) { w.box(2, 32 + i * 0.4, Z - 3.6 - i * 0.26, 4, 0.4, 3 - i * 0.2, 0xc9baa0); w.box(-6, 36 + i * 0.4, Z - 12.4 - i * 0.26, 3, 0.4, 3 - i * 0.2, 0xc9baa0); }
+    // bell tower with a swinging bell
+    const tx = 4, tz = Z - 19; w.box(tx, 36, tz, 6, 13, 6, 0xd8cbb2); for (const s of [-1, 1]) for (const t of [-1, 1]) w.box(tx + s * 2.6, 49, tz + t * 2.6, 0.8, 4.6, 0.8, 0xd8cbb2); w.box(tx, 53.6, tz, 6.8, 0.6, 6.8, ST); w.parts.at(new THREE.ConeGeometry(4.8, 4.4, 4), TL, tx, 56.4, tz, 0, PI / 4); w.box(tx, 41, tz + 3.03, 1.7, 1.7, 0.06, 0xf4efe0, { solid: false }); w.box(tx, 41.85, tz + 3.08, 0.09, 0.7, 0.04, 0x111111, { solid: false }); w.box(tx + 0.25, 41.8, tz + 3.08, 0.5, 0.09, 0.04, 0x111111, { solid: false });
+    const b = new THREE.Group(), bm = new THREE.Mesh(new THREE.LatheGeometry([[0.1, 0], [0.55, -0.1], [0.72, -0.7], [0.86, -1.3], [1.2, -1.75], [1.12, -1.8]].map(([x, y]) => new THREE.Vector2(x, y)), 24), new THREE.MeshStandardMaterial({ color: 0xc08a3a, metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide })); bm.castShadow = true; b.add(bm); b.position.set(tx, 53.2, tz); w.scene.add(b); g.vars.bell = 9; g.vars.toll = 0; g.w.updaters.push(() => { b.rotation.z = Math.sin(g.vars.swing ?? 0) * 0.62 * (g.vars.amp ?? 0); });
+    for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 64, z = Z + 3 + r() * 9, onT = r() < 0.5; if (Math.abs(x) < 7 || !onT) { const a = r() * 6.28, d = 60 + r() * 24; w.cyl(Math.cos(a) * d, -10 - r() * 12, Z - 8 + Math.sin(a) * d * 0.55, 0, 2.4, 11 + r() * 5, 0x3a5a3c, { solid: false, seg: 7 }); continue; } w.cyl(x, 32, z - 6, 0.14, 0.18, 1.6, 0x5a4636, { solid: false }); w.ball(x, 34.3, z - 6, 1.1, pick(r, [0x7f9460, 0x8fa06a]), { ico: true }); }
+    w.cyl(2, 32, Z + 6, 1.5, 1.7, 0.8, ST); w.cyl(2, 32.7, Z + 6, 1.25, 1.25, 0.12, 0x5ab0c8, { solid: false }); w.cyl(2, 32.8, Z + 6, 0.16, 0.2, 1.1, ST);
+    for (const [x, y, z] of [[-14, 32, Z + 5], [-13, 32, Z + 5.4], [23, 32, Z + 7], [24.2, 32, Z + 7.5], [23.6, 33, Z + 7.2]]) w.box(x, y, z, 1, 1, 1, 0x5a6a3a, { kind: "wood", yaw: x });
+    w.cyl(20, 32, Z + 1, 0.06, 0.08, 7, 0x3a3630, { solid: false }); w.box(21.1, 37.4, Z + 1, 2.1, 1.3, 0.05, 0x1a1a1a, { solid: false }); w.box(21.1, 37.9, Z + 1.04, 2.1, 0.3, 0.03, 0xb3151f, { solid: false });
+    const be = { style: "jacket" as const, top: 0x46502f, shirt: 0x2c3320, pants: 0x3a4228, shoes: 0x120e0b, hat: "beret" as const, hatColor: 0x121214 }, so = { style: "jacket" as const, top: 0x6a7048, shirt: 0x46502f, pants: 0x59603d, hat: "helmet" as const, hatColor: 0x4a5236 };
+    g.npc({ role: "target", name: "The Warlord", look: { ...be, skin: SKIN[1], beard: 0x3b2618, hair: 0x3b2618, glasses: true, armband: 0xb3151f, style: "coat" }, at: [16, 36, Z - 8.6], steps: [{ at: [16, 36, Z - 8.6], face: 0, do: "idle", for: 10 }, { at: [9, 36, Z - 8.4], face: 0.2, do: "smoke", item: "cig", for: 12 }, { at: [22, 36, Z - 8.6], face: -0.4, do: "binoc", item: "binoc", for: 10 }], exit: [[27, 36, Z - 9], [31, 36, Z - 11], [31, 36, Z - 19]] });
+    g.npc({ role: "target", name: "Lieutenant", look: { ...be, skin: SKIN[2], hair: 0x1c1512 }, item: "pistol", at: [-20, 36, Z - 8.4], steps: [{ at: [-20, 36, Z - 8.4], face: 0, do: "idle", for: 12 }, { at: [-14, 36, Z - 8.4], face: 0.3, do: "phone", for: 10 }], exit: [[-14, 36, Z - 9.4], [-14, 36, Z - 14.6]] });
+    g.npc({ role: "target", name: "Lieutenant", look: { ...be, skin: SKIN[0], hair: 0xb98a4a }, item: "rifle", at: [-17, 32, Z + 7], steps: [{ at: [-17, 32, Z + 7], face: 0, do: "guard", for: 9 }, { at: [-8, 32, Z + 9], face: 0.2, do: "guard", for: 9 }], exit: [[-22, 32, Z + 2.6], [-22, 32, Z - 5]] });
+    g.npc({ role: "target", name: "Lieutenant", look: { ...be, skin: SKIN[3], hair: 0x1c1512, beard: 0x1c1512 }, at: [-15, 40, Z - 18.4], face: 0, steps: [{ face: 0, do: "binoc", item: "binoc", for: 12 }, { at: [-9, 40, Z - 18.4], face: 0.4, do: "smoke", item: "cig", for: 10 }], exit: [[-13.4, 40, Z - 20], [-13.4, 40, Z - 27]] });
+    g.npc({ role: "guard", helmet: true, look: { ...so, skin: SKIN[1] }, item: "rifle", at: [8, 32, Z + 10], steps: [{ at: [8, 32, Z + 10], face: 0, do: "guard", for: 7 }, { at: [24, 32, Z + 10], face: 0, do: "guard", for: 7 }] });
+    g.npc({ role: "guard", helmet: true, look: { ...so, skin: SKIN[2] }, item: "rifle", at: [-26, 32, Z + 10], face: 0.2, steps: [{ face: 0.2, do: "guard", for: 12 }, { face: -0.3, do: "guard", for: 9 }] });
+    const monk = (at: XYZ, s: Step[], k: number) => g.npc({ role: "civ", look: { style: "robe", top: 0x6b4a2c, skin: SKIN[k], hair: null, beard: k % 2 ? 0x8a8a8a : undefined }, at, steps: s, face: s[0].face ?? 0, stay: true, blind: true });
+    monk([4.6, 32, Z + 7.6], [{ face: -2, do: "pray", for: 30 }], 1); monk([0, 32, Z + 8.4], [{ face: 2.4, do: "pray", for: 30 }], 2); monk([12.4, 36, Z - 10.6], [{ face: 0, do: "tied", for: 99 }], 0); monk([-24, 32, Z + 6], [{ at: [-24, 32, Z + 6], face: 0.5, do: "sweep", for: 12 }], 3);
+  },
+  update(g, dt) {
+    const v = g.vars; v.bell -= dt; const on = v.bell < 0; g.masked = on; if (on) { v.swing = (v.swing ?? 0) + dt * 3.4; v.amp = Math.min(1, (v.amp ?? 0) + dt * 1.6); if ((v.toll -= dt) <= 0) { v.toll = 0.92; sound.bell(); } if (v.bell < -10) { v.bell = 9; v.toll = 0; } } else { v.amp = Math.max(0, (v.amp ?? 0) - dt * 0.8); v.swing = (v.swing ?? 0) + dt * 3.4; }
+  },
+};
+
+/* ================= 5. Last Train ================= */
+const train: Level = {
+  id: "train", name: "Last Train", place: "Canyon viaduct, 16:50", hook: "Five men, one minute, and it doesn't stop.",
+  story: "The gang that robbed the mint is leaving by rail. The line crosses one viaduct, and that is your only window. Aim ahead of them: the train covers about four metres while your bullet is in the air.",
+  intel: ["Five gunmen in red neckerchiefs ride the train", "The driver and the tied-up clerk are innocent", "Some fool loaded fuel drums on the flatcar", "Lead them: at 230 m aim about 2 m ahead"],
+  challenge: "Express delivery: kill two or more with the fuel drums", targetsLine: "Red neckerchiefs", perch: [0, 38, 0], look: [-40, 27, -226], arc: [0.8, 0.22], wind: 1.5, windGust: 0.8, zero: 250, ambience: "wind", mags: 3, parapet: 0xa8643c, raiseTime: 6, guardAim: 0.12,
+  won3: g => g.stats.envKills >= 2,
+  build(g) {
+    const w = g.w, r = seeded(8), Z = -226, Y = 24; w.sky(0x3f7fc0, 0xf4cf9a, 0xc98d63, { sun: v3(-0.9, 0.3, -0.7), sunColor: 0xffe0a0 });
+    w.light({ sun: 0xffd9a0, sunI: 3.4, from: v3(-0.5, 0.65, 0.75), at: v3(0, 14, Z), sky: 0xf0d8c0, ground: 0xa8643c, hemiI: 1.05, range: 150, fog: [0xf0c898, 330, 1500] }); w.ground(0xb87a4c);
+    const mesa = (x: number, z: number, wd: number, h: number, d: number) => { let y = 0; for (const [f, k, c] of [[1.25, 0.25, 0xa8603a], [1, 0.4, 0xc4784a], [0.96, 0.18, 0xe0a070], [0.9, 0.17, 0xb8683e]] as const) { const g1 = new THREE.CylinderGeometry(0.5 * f, 0.56 * f, h * k, 9); w.parts.at(g1, c, x, y + h * k / 2, z, 0, x, 0, wd, 1, d); y += h * k; } };
+    for (let i = 0; i < 15; i++) mesa(-760 + i * 110 + r() * 40, -560 - r() * 420, 80 + r() * 90, 60 + r() * 100, 80 + r() * 60); mesa(-196, Z - 8, 130, Y + 14, 150); mesa(196, Z - 8, 130, Y + 18, 150); mesa(-120, -330, 60, 58, 50); mesa(120, -345, 70, 70, 50);
+    w.box(0, 0.03, Z + 8, 700, 0.05, 15, 0x4f97a0, { solid: false }); for (let i = 0; i < 60; i++) w.ball((r() - 0.5) * 230, 0.2, Z + 8 + (r() < 0.5 ? -1 : 1) * (8 + r() * 26), 0.6 + r() * 1.6, pick(r, [0xb0703f, 0x9a5a34, 0xc98a58]), { ico: true, sy: 0.7 });
+    for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 220, z = Z + 28 + r() * 50, h = 1.6 + r() * 2; w.cyl(x, 0, z, 0.22, 0.26, h, 0x4f7a45, { solid: false, seg: 8 }); w.ball(x, h, z, 0.22, 0x4f7a45); if (r() < 0.6) { w.beam([x, h * 0.5, z], [x + 0.7, h * 0.55, z], 0.13, 0x4f7a45); w.beam([x + 0.7, h * 0.5, z], [x + 0.7, h * 0.95, z], 0.13, 0x4f7a45); } }
+    // viaduct on arches
+    w.box(0, Y - 1.4, Z, 290, 1.4, 4.6, 0xc9a27a); for (const s of [-1, 1]) w.box(0, Y, Z + s * 2.2, 290, 0.35, 0.25, 0xb08a62); for (let i = -7; i <= 7; i++) { w.box(i * 18, 0, Z, 3, Y - 1.4, 4, 0xb8906a); w.box(i * 18, 0, Z, 4, 2, 5, 0xa8805a); }
+    for (let i = -7; i < 7; i++) { const s = new THREE.Shape(); s.moveTo(-7.5, 7.5); s.lineTo(-7.5, 0); s.absarc(0, 0, 7.5, PI, 0, true); s.lineTo(7.5, 7.5); s.closePath(); const e = new THREE.ExtrudeGeometry(s, { depth: 3.6, bevelEnabled: false, curveSegments: 14 }); w.parts.at(e, 0xc09870, i * 18 + 9, Y - 8.9, Z - 1.8); }
+    for (const s of [-1, 1]) w.box(0, Y + 0.12, Z + s * 0.72, 290, 0.13, 0.08, 0x5a5552, { solid: false }); for (let i = -120; i <= 120; i++) w.box(i * 1.2, Y, Z, 0.35, 0.12, 2.4, 0x5a4030, { solid: false });
+    // train, running left to right. Local x is measured from the middle.
+    const T: Mover = w.mover(-172, Y + 0.2, Z); T.vx = 0; const wheels = (x: number) => { for (const a of [-3.2, -2.1, 2.1, 3.2]) for (const s of [-1, 1]) T.parts.at(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16), 0x2a2725, x + a, 0.45, s * 0.74, PI / 2); T.box(x, 0.55, 0, 9, 0.35, 2, 0x2a2725, { kind: "metal" }); T.box(x + 4.9, 0.6, 0, 0.9, 0.18, 0.2, 0x2a2725, { solid: false }); };
+    const flat = (x: number, c = 0x7a5236) => { wheels(x); T.box(x, 0.9, 0, 9, 0.2, 2.8, c, { kind: "wood" }); };
+    // locomotive
+    let x = 25; wheels(x); T.parts.at(new THREE.CylinderGeometry(0.95, 0.95, 6, 20), 0x1f3d33, x + 1.2, 2.15, 0, 0, 0, PI / 2); T.box(x + 1.2, 1.2, 0, 6, 1.9, 1.5, 0x1f3d33, { solid: true, kind: "metal" }); for (const a of [-1.2, 0.6, 2.4]) T.parts.at(new THREE.CylinderGeometry(0.98, 0.98, 0.12, 20), 0xd8a83a, x + 1.2 + a, 2.15, 0, 0, 0, PI / 2); T.parts.at(new THREE.CylinderGeometry(0.42, 0.24, 1.3, 14), 0x15161a, x + 3.4, 3.6, 0); T.parts.at(new THREE.SphereGeometry(0.4, 14, 10), 0xd8a83a, x + 1.4, 3.1, 0); T.box(x - 3, 0.9, 0, 2.6, 1.3, 2.7, 0x9a2f24, { kind: "metal" }); T.box(x - 3, 3.3, 0, 3, 0.2, 3, 0x9a2f24, { kind: "metal" }); for (const s of [-1, 1]) for (const t of [-1, 1]) T.box(x - 3 + s * 1.2, 2.2, t * 1.25, 0.16, 1.1, 0.16, 0x9a2f24, { kind: "metal" }); T.parts.at(new THREE.CylinderGeometry(0.26, 0.26, 0.3, 14), 0xffe9a8, x + 4.4, 2.9, 0, 0, 0, PI / 2);
+    x = 15; flat(x); T.box(x, 1.1, 0, 0.9, 0.9, 0.9, 0x8a5a34, { kind: "wood" }); T.box(x - 3, 1.1, -0.6, 1.1, 1.1, 1.1, 0x9a6b3c, { kind: "wood" });
+    x = 5; wheels(x); T.box(x, 0.9, 0, 9, 0.2, 2.8, 0x6a4530, { kind: "wood" }); T.box(x, 1.1, -1.3, 9, 2.6, 0.14, 0x8a4a2c, { kind: "wood" }); T.box(x, 3.7, 0, 9.2, 0.22, 3, 0x5a5552, { kind: "wood" }); for (const s of [-1, 1]) { T.box(x + s * 3.3, 1.1, 1.3, 2.4, 2.6, 0.14, 0x8a4a2c, { kind: "wood" }); T.box(x + s * 4.45, 1.1, 0, 0.12, 2.6, 2.7, 0x8a4a2c, { kind: "wood" }); }
+    x = -5; flat(x, 0x6a4a34); for (const [a, b] of [[0, 0], [0.62, 0.1], [0.3, -0.55], [-0.35, -0.5]]) g.barrel(x + a, 1.1, b, T); T.box(x + 3.6, 1.1, 0, 1, 0.9, 1.2, 0x9a6b3c, { kind: "wood" });
+    x = -15; wheels(x); T.box(x, 0.9, 0, 9, 1.5, 2.7, 0x3a4a5a, { kind: "metal" }); for (let i = 0; i < 22; i++) T.parts.at(new THREE.IcosahedronGeometry(0.42, 0), 0x1c1b1e, x - 4 + r() * 8, 2.4 + r() * 0.25, -1 + r() * 2, r() * 3, r() * 3);
+    x = -25; wheels(x); T.box(x - 1.2, 0.9, 0, 5.6, 2.6, 2.6, 0x9a2f24, { kind: "wood" }); T.box(x - 1.2, 3.5, 0, 6.2, 0.2, 3, 0x3a2a24, { kind: "wood" }); for (const a of [-2.6, -0.4]) { T.box(x + a, 2.1, 1.31, 0.9, 0.8, 0.04, 0xffd890, { glow: true, solid: false }); } T.box(x + 3.1, 0.9, 0, 3, 0.2, 2.6, 0x6a4530, { kind: "wood" }); T.box(x + 4.5, 1.1, 0, 0.06, 1, 2.5, 0x2a2725, { solid: false });
+    const gang = (o: Look): Look => ({ style: "jacket", top: 0x4a3a2c, shirt: 0xc9b8a0, pants: 0x2f2a28, scarf: 0xc21f1f, hat: "fedora", hatColor: 0x3a2a1e, ...o });
+    const add = (role: "target" | "civ", name: string, look: Look, at: XYZ, steps: Step[], item?: Item) => g.npc({ role, name, look, at, face: steps[0].face ?? 0, steps, item, carrier: T, stay: true });
+    add("target", "Boss", gang({ skin: SKIN[1], hair: 0x8a8a8a, beard: 0x8a8a8a, top: 0x15161a, hatColor: 0x15161a }), [-21.6, 1.1, 0.3], [{ face: 0.1, do: "smoke", item: "cig", for: 30 }]);
+    add("target", "Gunman", gang({ skin: SKIN[2] }), [-6.2, 1.1, 0.5], [{ face: 0.2, do: "guard", for: 30 }], "rifle"); add("target", "Gunman", gang({ skin: SKIN[0], top: 0x5a4a34, hair: 0xb98a4a }), [-3, 1.1, 0.6], [{ face: -0.3, do: "guard", for: 12 }, { at: [-2.4, 1.1, 0.7], face: 0.3, do: "idle", for: 9 }], "rifle");
+    add("target", "Roof man", gang({ skin: SKIN[3], top: 0x3a4a3a }), [2, 3.92, 0.2], [{ at: [2, 3.92, 0.2], face: 0, do: "guard", for: 5 }, { at: [8, 3.92, 0.2], face: 0.3, do: "guard", for: 5 }], "rifle"); add("target", "Gunman", gang({ skin: SKIN[1], top: 0x6a3a2c, hair: 0x1c1512 }), [15.9, 1.1, 0.5], [{ face: 0.5, do: "drink", for: 20 }], "glass");
+    add("civ", "Clerk", { style: "shirt", top: 0xf0eee8, skin: SKIN[0], hair: 0x6b4423, glasses: true, tie: 0x23407a, pants: 0x3a3f4a }, [5, 1.1, 0.35], [{ face: 0, do: "tied", for: 99 }]); add("civ", "Driver", { style: "shirt", top: 0x3a5f8a, skin: SKIN[2], hair: 0x8a8a8a, beard: 0x8a8a8a, hat: "cap", hatColor: 0x23303a }, [22, 1.0, 0.3], [{ face: 0.9, do: "cook", for: 99 }]);
+    g.vars.puff = 0;
+  },
+  update(g, dt) {
+    const T = g.w.movers[0]; if (g.phase !== "play") return; T.vx += (5.6 - T.vx) * Math.min(1, dt * 2); if ((g.vars.puff -= dt) < 0) { g.vars.puff = 0.16; const p = T.group.position; g.fx.emit(v3(p.x + 28.4, p.y + 4.4, p.z), 2, 0xe8e4de, { dir: v3(-0.4, 1, 0), speed: 3, spread: 0.3, size: 0.3, life: 2.6, g: -0.8, grow: 1.5 }); }
+    if (T.group.position.x > 150 && g.left > 0) g.lose("The train reached the tunnel.");
+  },
+};
+
+/* ================= 6. Glint ================= */
+interface Nest { at: XYZ; user: Npc | null }
+const glint: Level = {
+  id: "glint", name: "Glint", place: "Ruined city, winter", hook: "They have rifles like yours.",
+  story: "Three enemy snipers own this square. They move after every shot. You will only see a lens catch the light, and when it burns white, they are about to fire.",
+  intel: ["Three snipers in white hoods, moving between windows", "A glint means one is aiming at you. Shoot first, or duck", "Hold Space (or DUCK) to hide behind the wall", "Helmets on sticks are bait"],
+  challenge: "Untouched: don't take a single hit", targetsLine: "Watch for a glint", perch: [0, 17, 0], look: [0, 10, -205], arc: [0.36, 0.14], wind: -3, windGust: 1.6, zero: 200, ambience: "wind", mags: 4, parapet: 0x8f949c, raiseTime: 99,
+  won3: g => g.stats.taken === 0,
+  build(g) {
+    const w = g.w, r = seeded(64); w.sky(0x8fa3b8, 0xcfd8e0, 0xb8c2cc, {}); w.light({ sun: 0xf0f4ff, sunI: 2, from: v3(-0.45, 0.8, 0.7), at: v3(0, 6, -205), sky: 0xdfe8f5, ground: 0x8a93a0, hemiI: 1.5, range: 66, fog: [0xc6d0da, 150, 520] }); w.ground(0xe6ebf1);
+    const nests: Nest[] = [], SN = 0xf2f6fb;
+    // a ruined façade: a wall with real window holes, floors behind it, a broken top
+    const ruin = (cx: number, z: number, cols: number, rows: number, c: number, open: string[]) => {
+      const CW = 3.4, RH = 3.6, W = cols * CW, D = 7, x0 = cx - W / 2;
+      for (let j = 0; j < rows; j++) {
+        const y = j * RH; w.box(cx, y + RH - 0.3, z - D / 2, W, 0.3, D, new THREE.Color(c).multiplyScalar(0.7).getHex()); w.box(cx, y, z - D, W, RH, 0.4, new THREE.Color(c).multiplyScalar(0.42).getHex());
+        for (let i = 0; i < cols; i++) {
+          const x = x0 + (i + 0.5) * CW, hole = j === 0 ? r() < 0.4 : true; w.box(x - CW / 2 + 0.45, y, z, 0.9, RH, 0.45, c); w.box(x + CW / 2 - 0.45, y, z, 0.9, RH, 0.45, c); w.box(x, y, z, CW - 1.8, hole ? 1 : RH, 0.45, c); if (hole) { w.box(x, y + 2.7, z, CW - 1.8, RH - 2.7, 0.45, c); w.box(x, y + 1, z + 0.12, CW - 1.5, 0.09, 0.6, SN, { solid: false }); }
+          if (hole) { const id = `${i},${j}`; if (open.includes(id)) nests.push({ at: [x, y, z - 0.95], user: null }); else if (r() < 0.45) { w.box(x, y + 1 + r() * 0.5, z - 0.1, CW - 1.7, 0.22, 0.07, 0x6b5238, { kind: "wood" }); w.box(x, y + 1.9 + r() * 0.3, z - 0.1, CW - 1.7, 0.22, 0.07, 0x6b5238, { kind: "wood" }); } }
+        }
+      }
+      for (let i = 0; i < cols * 2; i++) { const h = r() * r() * 3.4; w.box(x0 + (i + 0.5) * CW / 2, rows * RH, z, CW / 2, h, 0.45, c); w.box(x0 + (i + 0.5) * CW / 2, rows * RH + h, z, CW / 2 + 0.05, 0.12, 0.6, SN, { solid: false }); }
+      for (const s of [-1, 1]) w.box(cx + s * W / 2, 0, z - D / 2, 0.45, rows * RH + r() * 2, D, c); w.box(cx, rows * RH, z - D / 2 - 0.4, W, 0.14, D - 0.9, SN, { solid: false });
+      for (let i = 0; i < 9; i++) w.ball(cx + (r() - 0.5) * W, 0.1, z + 1.4 + r() * 4, 0.5 + r() * 1, i % 3 ? SN : c, { ico: true, sy: 0.55 });
+    };
+    ruin(-44, -196, 6, 3, 0x8a7a70, ["1,1", "4,2"]); ruin(-17, -214, 6, 4, 0x9a8f84, ["0,2", "3,1", "5,3"]); ruin(14, -222, 6, 3, 0x7f8790, ["1,2", "4,1"]); ruin(45, -200, 6, 4, 0x94796a, ["0,1", "2,3", "5,2"]);
+    w.box(0, 0.02, -118, 700, 0.05, 34, 0xa9c0cf, { solid: false }); for (let i = 0; i < 26; i++) w.box((r() - 0.5) * 240, 0.06, -118 + (r() - 0.5) * 28, 4 + r() * 9, 0.05, 2 + r() * 4, 0xdfe9f0, { yaw: r() * 3, solid: false }); for (const z of [-101, -135]) w.box(0, 0, z, 700, 1, 1.2, 0x7f868d, { solid: false });
+    w.box(28, 1.2, -118, 7, 0.8, 38, 0x7f7a76); for (const s of [-1, 1]) w.box(28 + s * 3.3, 2, -118, 0.4, 0.9, 38, 0x8f8a86); for (const z of [-109, -127]) w.box(28, 0, z, 6, 1.3, 2, 0x6f6a66);
+    for (let i = 0; i < 20; i++) { const x = (i % 2 ? 1 : -1) * (17 + r() * 75), z = -30 - Math.floor(i / 2) * 6.5, h = 3 + r() * 4, wd = 10 + r() * 6; w.box(x, 0, z, wd, h, 9, pick(r, [0x8a7a70, 0x7f8790, 0x94796a])); w.box(x, h, z, wd + 0.5, 0.35, 9.5, SN, { solid: false }); w.box(x + 2, h, z, 0.9, 1.6, 0.9, 0x6f5a50, { solid: false }); }
+    // church with a broken spire
+    w.box(-1, 0, -252, 12, 18, 14, 0x8f8a86); w.box(-1, 18, -252, 5, 14, 5, 0x8f8a86); w.parts.at(new THREE.ConeGeometry(4, 9, 4), 0x4a5560, -0.6, 36, -252, 0.05, PI / 4, 0.09); for (let i = 0; i < 24; i++) w.tower((r() - 0.5) * 420, 0, -300 - r() * 130, 16 + r() * 16, 12 + r() * 30, 16, "#8b929b", "#c9d2db", 0.1, false);
+    // square: tram, car, lamp posts, trees, fountain
+    w.box(-6, 0.5, -176, 13, 2.7, 2.6, 0x9a3a2c, { yaw: 0.35, kind: "metal" }); w.box(-6, 3.2, -176, 13.2, 0.22, 2.8, SN, { yaw: 0.35, solid: false }); w.box(-6, 1.7, -176, 12, 0.9, 2.66, 0x23303a, { yaw: 0.35, solid: false }); w.box(22, 0.1, -172, 4.2, 1, 1.8, 0x3a4a5a, { yaw: -0.5, kind: "metal" }); w.box(22, 1.1, -172, 2.3, 0.6, 1.6, SN, { yaw: -0.5 });
+    for (const [x, z] of [[-26, -174], [6, -184], [34, -178], [-38, -168]]) { w.cyl(x, 0, z, 0.08, 0.13, 5.4, 0x2a2d30); w.box(x + 0.5, 5.3, z, 1.2, 0.09, 0.09, 0x2a2d30, { solid: false }); w.box(x + 1, 5, z, 0.3, 0.32, 0.3, 0x3a3d40, { solid: false }); }
+    for (let i = 0; i < 9; i++) { const x = -52 + i * 13 + r() * 5, z = -160 - r() * 10; w.cyl(x, 0, z, 0.13, 0.24, 3.4, 0x3a332e); for (let k = 0; k < 7; k++) { const a = r() * 6.28, h = 1.8 + r() * 1.6; w.beam([x, h, z], [x + Math.cos(a) * 1.5, h + 1 + r(), z + Math.sin(a) * 1.5], 0.045, 0x3a332e); } } w.cyl(12, 0, -190, 3.2, 3.4, 0.7, 0xa8a8a8); w.cyl(12, 0.7, -190, 0.4, 0.7, 2.2, 0xa8a8a8); w.cyl(12, 0.66, -190, 2.9, 2.9, 0.1, SN, { solid: false });
+    // bait
+    for (const k of [2, 6]) { const [x, y, z] = nests[k].at; w.cyl(x, y, z + 0.4, 0.02, 0.02, 1.45, 0x6b5238, { solid: false }); w.ball(x, y + 1.52, z + 0.4, 0.14, 0xf0f3f7, { sy: 0.8 }); w.collider(x, y + 1.4, z + 0.4, 0.26, 0.26, 0.26, { kind: "metal", onHit: () => g.message("Bait. A helmet on a stick", "warn") }); nests[k].user = "bait" as never; }
+    const state = new Map<Npc, { s: "hide" | "peek" | "aim"; t: number; nest: Nest; lens: THREE.Mesh }>(); const glare = new THREE.TextureLoader(); void glare;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128; const cx = cv.getContext("2d")!, gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "#fff"); gr.addColorStop(0.12, "rgba(255,255,255,.95)"); gr.addColorStop(0.35, "rgba(190,220,255,.28)"); gr.addColorStop(1, "rgba(190,220,255,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128); cx.fillStyle = "rgba(255,255,255,.8)"; cx.fillRect(4, 63, 120, 2); cx.fillRect(63, 4, 2, 120); const tex = new THREE.CanvasTexture(cv);
+    let aiming = 0;
+    const brain = (n: Npc, G: Game, dt: number) => {
+      const s = state.get(n)!; if (n.cond !== "ok" || n.state === "alert" && s.s === "hide" && false) { s.lens.visible = false; return false; } s.t -= dt * (G.phase === "play" ? 1 : 0); const y0 = s.nest.at[1];
+      if (s.s === "hide") { n.pose = "cower"; n.hidden = true; n.h.group.visible = false; if (s.t <= 0) { if (aiming >= (G.left > 1 ? 2 : 1) || (G.vars.lull ?? 0) > 0) { s.t = 0.8; return true; } const free = nests.filter(k => !k.user); const pickN = free[Math.floor(Math.random() * free.length)]; s.nest.user = null; s.nest = pickN; pickN.user = n; n.place(pickN.at, Math.atan2(-pickN.at[0], -pickN.at[2])); aiming++; s.s = "peek"; s.t = rand(1.3, 2); n.hidden = false; n.h.group.visible = true; } }
+      else { n.pose = "aim"; const g0 = s.lens; if (s.s === "peek") { g0.visible = false; if (s.t <= 0) { s.s = "aim"; s.t = 4.4; } }
+        else { const k = 1 - s.t / 4.4; g0.visible = true; n.h.group.updateMatrixWorld(); g0.position.copy(n.h.pts[8]).lerp(n.h.pts[7], 0.35).add(v3(0, 0.12, 0.18)); const f = (0.55 + k * k * 3.6) * (0.85 + Math.sin(G.time * (6 + k * 26)) * 0.15); g0.scale.setScalar(f * (G.scoped ? 0.55 : 2.2)); g0.quaternion.copy(G.cam.quaternion); G.vars.aimed = Math.max(G.vars.aimed ?? 0, k);
+          if (s.t <= 0) { G.shootAtPlayer(n.h.pts[7], 0.92, 34); sound.noise(0.5, 1400, 120, 0.35, "lowpass", 0.8, 0.5); s.s = "hide"; s.t = rand(2.5, 5); aiming--; g0.visible = false; } } if (n.state === "alert") { n.state = "calm"; if (s.s === "peek") s.t = Math.min(s.t, 0.4); } }
+      n.h.pos.y = y0; return true;
+    };
+    for (let i = 0; i < 3; i++) { const lens = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); lens.visible = false; w.scene.add(lens); const free = nests.filter(k => !k.user)[i]; const n = g.npc({ role: "target", name: "Sniper", look: { style: "jacket", top: 0xe8edf2, shirt: 0xc8d0d8, pants: 0xdde3ea, hat: "hood", hatColor: 0xeef2f6, skin: SKIN[i], gloves: 0x2a2d30, scarf: 0x5a6470 }, item: "sniper", at: free.at, brain, armed: false, blind: true }); free.user = n; n.hidden = true; n.h.group.visible = false; state.set(n, { s: "hide", t: 3 + i * 3.4, nest: free, lens }); }
+    g.vars.counted = 0; w.updaters.push(() => { for (const n of g.targets) { const s = state.get(n)!; if ((n.cond !== "ok" || n.dead) && !(n as unknown as { off?: boolean }).off) { (n as unknown as { off?: boolean }).off = true; if (s.s !== "hide") aiming--; s.lens.visible = false; } } });
+    // snowfall
+    const N = 1400, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 120; pos[i * 3 + 1] = Math.random() * 45 - 5; pos[i * 3 + 2] = -12 - Math.random() * 180; } const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const pts = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.8 })); pts.frustumCulled = false; w.scene.add(pts); w.updaters.push(dt => { for (let i = 0; i < N; i++) { pos[i * 3 + 1] -= dt * 2.6; pos[i * 3] += dt * g.wind * 0.8; if (pos[i * 3 + 1] < -5) pos[i * 3 + 1] = 40; if (pos[i * 3] < -60) pos[i * 3] += 120; if (pos[i * 3] > 60) pos[i * 3] -= 120; } sg.attributes.position.needsUpdate = true; });
+  },
+  update(g, dt) { g.vars.aimed = 0; g.vars.lull = Math.max(0, (g.vars.lull ?? 0) - dt); },
+};
+void matStd; export type { World };
+export const LEVELS: Level[] = [coldOpen, soiree, rearWindow, bell, train, glint];

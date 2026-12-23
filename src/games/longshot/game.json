@@ -1,0 +1,10 @@
+{
+  "name": "Longshot",
+  "slug": "longshot",
+  "path": "/longshot/",
+  "description": "A sniper game with six missions. Spot the right person from far away, allow for distance and wind, and make one shot count.",
+  "status": "live",
+  "sort_order": 3,
+  "tags": ["Sniper", "3D", "Six missions", "Mouse or touch"],
+  "cover": "cover.jpg"
+}
