@@ -16,7 +16,7 @@ const BLEED: Record<Zone, number> = { head: 0, chest: 9, gut: 2.6, arm: 0.35, le
 
 export class Npc {
   h: Human; hp = 100; bleed = 0; dead = false; escaped = false; cond: Cond = "ok"; down = 0; state: "calm" | "alert" = "calm"; raise = 0; tagged = false; helmet: boolean; cause = "";
-  private i = 0; private wait = 0; private walking = false; private path: XYZ[] | null = null; private react = -1; private shock = 0; private fire = rand(1.5, 3.5); private local: V3; private dieY = 0; pose: Pose = "idle"; vel = v3(); hidden = false; armed: boolean; lastZone: Zone = "chest"; seenBody = false;
+  private i = 0; private wait = 0; private walking = false; private path: XYZ[] | null = null; private react = -1; private inside = 0; private shock = 0; private fire = rand(1.5, 3.5); private local: V3; private dieY = 0; pose: Pose = "idle"; vel = v3(); hidden = false; armed: boolean; lastZone: Zone = "chest"; seenBody = false; wary = false;
   constructor(public def: NpcDef, g: Game) {
     this.h = new Human(def.look, g.w.scene, def.item); this.helmet = !!def.helmet; this.armed = def.armed ?? (def.item === "rifle" || def.item === "pistol"); this.local = v3(...def.at); this.h.yaw = def.face ?? 0;
     this.sync(); this.h.pos.copy(this.world()); this.begin(g);
@@ -56,6 +56,7 @@ export class Npc {
       if (this.dead && this.dieY - y > 8) g.onFall(this);
       return;
     }
+    if (this.inside > 0) { if ((this.inside -= dt) <= 0 && !this.dead) this.comeOut(); return; }
     if (this.react >= 0 && (this.react -= dt) < 0) { this.react = -1; this.onAlert(g); }
     if (this.raise > 0 && this.state === "alert") { this.raise -= dt; if (this.raise <= 0) g.raiseAlarm(this); }
     this.vel.set(0, 0, 0); if (this.def.carrier) this.vel.x = this.def.carrier.vx;
@@ -63,14 +64,15 @@ export class Npc {
     if (this.def.brain && this.def.brain(this, g, dt)) p = this.pose;
     else if (this.state === "calm") {
       const s = this.step();
-      if (this.walking) { sp = this.def.speed ?? 1.25; p = this.def.walk ?? (h.itemKind === "case" ? "carry" : "walk"); if (this.toward(s.at!, sp, dt)) { this.walking = false; if (s.item !== undefined) h.hold(s.item); } }
+      if (this.path?.length) { sp = this.cond === "ok" ? 1.5 : 0.9; p = this.cond === "crawl" ? "crawl" : this.cond === "leg" ? "limp" : this.cond === "arm" ? "hurtarm" : "walk"; if (this.toward(this.path[0], sp, dt)) { this.path.shift(); if (!this.path.length) this.begin(g); } }
+      else if (this.walking) { sp = this.def.speed ?? 1.25; p = this.def.walk ?? (h.itemKind === "case" ? "carry" : "walk"); if (this.toward(s.at!, sp, dt)) { this.walking = false; if (s.item !== undefined) h.hold(s.item); } }
       else { p = s.do ?? "idle"; if (s.face !== undefined) this.turn(s.face, dt); if ((this.wait -= dt) <= 0 && this.def.steps) { this.i++; this.begin(g); } }
     } else {
       const slow = this.cond === "crawl" ? 0.42 : this.cond === "leg" ? 1.0 : this.cond === "arm" ? 3 : 4.1;
       if (this.shock > 0) { this.shock -= dt; p = this.def.role === "civ" ? "cower" : "idle"; }
       else if (this.path && this.path.length) {
         sp = slow; p = this.cond === "crawl" ? "crawl" : this.cond === "leg" ? "limp" : this.cond === "arm" ? "hurtarm" : "run";
-        if (this.toward(this.path[0], sp, dt)) { this.path.shift(); if (!this.path.length) { this.escaped = true; h.group.visible = false; g.onEscape(this); return; } }
+        if (this.toward(this.path[0], sp, dt)) { this.path.shift(); if (!this.path.length) { this.leave(g); return; } }
       } else if (this.cond === "crawl") { p = "crawl"; sp = 0.12; }
       else if (this.def.role === "guard" || (this.armed && this.cond !== "arm")) {
         this.turn(Math.atan2(g.eye.x - h.pos.x, g.eye.z - h.pos.z), dt, 5); p = this.armed ? "kneelaim" : "cower";
@@ -78,6 +80,14 @@ export class Npc {
       } else p = "cower";
     }
     this.pose = p; this.sync(); if (h.ease < 11) h.ease = Math.min(11, h.ease + dt * 4); h.animate(dt, p, sp);
+  }
+  /** Reached the way out. On most jobs that's a lost target; where the level has `regroup`, he hides indoors for that long and then goes back to his post. */
+  private leave(g: Game) {
+    this.h.group.visible = false; const wait = g.level.regroup; if (!wait || this.def.role !== "target") { this.escaped = true; g.onEscape(this); return; }
+    this.hidden = true; this.raise = 0; this.inside = wait; g.message("He ran inside. Wait for him to come back out", "warn");
+  }
+  private comeOut() {
+    this.hidden = false; this.h.group.visible = true; this.state = "calm"; this.wary = true; this.i = 0; this.path = [...this.def.exit!].reverse().slice(1).concat([this.def.steps?.[0].at ?? this.def.at]);
   }
   setPath(p: XYZ[] | null) { this.path = p; }
 

@@ -7,12 +7,13 @@ import { modelMesh, type Pack } from "./models";
 
 export interface Level {
   id: string; name: string; place: string; hook: string; story: string; intel: string[]; challenge: string; challengeHint?: string;
-  perch: [number, number, number]; look: [number, number, number]; arc: [number, number]; loud?: boolean; wind: number; windGust?: number; zero: number; raiseTime?: number; shock?: number; sight?: number; guardAim?: number; ambience: "wind" | "city" | "sea" | "party"; mags: number;
+  perch: [number, number, number]; look: [number, number, number]; arc: [number, number]; loud?: boolean; wind: number; windGust?: number; raiseTime?: number; shock?: number; sight?: number; regroup?: number; guardAim?: number; ambience: "wind" | "city" | "sea" | "party"; mags: number;
   targetsLine?: string; build(g: Game): void; update?(g: Game, dt: number): void; won3(g: Game): boolean; tips?: string[]; parapet: number;
   models: Pack[];      // Blender models this level needs; they are downloaded before it starts
 }
 export interface Stats { shots: number; hits: number; heads: number; longest: number; kills: number; wounded: number; time: number; alarm: boolean; taken: number; envKills: number; falls: number; heardShots: number; best: number }
 export const V0 = 620, G = 9.81, DRIFT = 0.5;                       // muzzle speed (m/s), gravity, sideways m/s² per m/s of wind
+export const FALL = 20, ZERO = 100;      // bullets fall about twice as fast as real ones, so the scope's distance lines are far enough apart to read; the chevron is right at ZERO metres
 export const BASE_FOV = 46; const ZOOMS = [6, 9, 13, 18, 25];
 export const fovFor = (z: number) => 2 * Math.atan(Math.tan(BASE_FOV * Math.PI / 360) / z) * 180 / Math.PI;
 
@@ -22,7 +23,7 @@ interface Loose { m: THREE.Object3D; v: V3; w: V3; r: number; rest: number }
 export class Game {
   w!: World; fx!: Particles; npcs: Npc[] = []; level!: Level; cam = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 3000); eye = v3();
   yaw = 0; pitch = 0; scoped = false; zoomI = 1; zoomNow = 1; holding = false; breath = 1; winded = false; sway = v3(); swayT = Math.random() * 50; recoil = 0; duck = 0; ducking = false;
-  mag = 5; reserve = 15; bolt = 0; zero = 150; range = 0; private rangeT = 0; wind = 0; bullets: Bullet[] = []; looseList: Loose[] = [];
+  mag = 5; reserve = 15; bolt = 0; range = 0; private rangeT = 0; wind = 0; bullets: Bullet[] = []; looseList: Loose[] = [];
   alarm = false; health = 100; hurtFlash = 0; stats!: Stats; phase: "idle" | "play" | "won" | "lost" = "idle"; endT = 0; failWhy = ""; time = 0; slow = 1; touch = false; heartT = 0;
   hero: { b: Bullet; n: Npc | null; stage: "fly" | "after"; t: number; at: V3; side: V3 } | null = null; masked = false;
   timers: { t: number; f: () => void }[] = []; vars: Record<string, number> = {};
@@ -34,7 +35,7 @@ export class Game {
   load(level: Level) {
     this.w?.dispose(); this.level = level; this.w = new World(this.lowPower); this.npcs = []; this.bullets = []; this.looseList = []; this.trails = []; this.timers = []; this.vars = {}; this.hero = null; this.slow = 1; this.masked = false;
     this.stats = { shots: 0, hits: 0, heads: 0, longest: 0, kills: 0, wounded: 0, time: 0, alarm: false, taken: 0, envKills: 0, falls: 0, heardShots: 0, best: 0 };
-    this.alarm = false; this.health = 100; this.hurtFlash = 0; this.time = 0; this.phase = "idle"; this.endT = 0; this.failWhy = ""; this.mag = 5; this.reserve = level.mags * 5; this.bolt = 0; this.zero = level.zero; this.scoped = false; this.zoomI = 1; this.zoomNow = 1; this.breath = 1; this.winded = false; this.duck = 0; this.ducking = false; this.recoil = 0;
+    this.alarm = false; this.ranged = null; this.range = 0; this.health = 100; this.hurtFlash = 0; this.time = 0; this.phase = "idle"; this.endT = 0; this.failWhy = ""; this.mag = 5; this.reserve = level.mags * 5; this.bolt = 0; this.scoped = false; this.zoomI = 1; this.zoomNow = 1; this.breath = 1; this.winded = false; this.duck = 0; this.ducking = false; this.recoil = 0;
     if (!this.rifleBody) { const f = this.rifleBody = modelMesh("rifle"); f.rotation.y = Math.PI; f.position.set(0, 0, 0.02); f.traverse(o => { o.castShadow = false; }); this.rifle.add(f); }
     level.build(this); const [x, y, z] = level.perch;
     this.w.box(x, y - 2.72, z - 1.25, 8, 2, 0.5, level.parapet, { solid: false }); this.w.box(x, y - 0.74, z - 1.25, 8, 0.09, 0.62, new THREE.Color(level.parapet).multiplyScalar(1.25).getHex(), { solid: false }); this.w.box(x, y - 2.4, z + 0.8, 8, 0.9, 5, level.parapet, { solid: false });
@@ -52,19 +53,20 @@ export class Game {
   get zoom() { return ZOOMS[this.zoomI]; }
   zoomBy(d: number) { if (!this.scoped) return; const i = clamp(this.zoomI + d, 0, ZOOMS.length - 1); if (i !== this.zoomI) { this.zoomI = i; sound.tick(); } }
   scope(on = !this.scoped) { if (this.ducking && on) return; if (this.scoped !== on) sound.click(); this.scoped = on; }
-  setZero(d: number) { const z = clamp(this.zero + d, 50, 600); if (z !== this.zero) { this.zero = z; sound.tick(); } }
   setDuck(on: boolean) { this.ducking = on; if (on) this.scoped = false; }
-  /** How far the wind pushes a shot sideways at distance d, in thousandths of the distance (what the reticle dots measure). */
+  /** How far the wind pushes a shot sideways at distance d, in thousandths of the distance (what the scope's side marks measure). */
   driftMil(d: number) { return DRIFT * this.wind * d / (2 * V0 * V0) * 1000; }
+  /** How far below the chevron a shot lands at distance d, in the same measure. */
+  dropMil(d: number) { return FALL * (d - ZERO) / (2 * V0 * V0) * 1000; }
   forward(out = v3()) { return this.cam.getWorldDirection(out); }
   reload() { if (this.mag === 5 || this.reserve <= 0 || this.bolt > 0) return; this.bolt = 2.1; sound.reload(); const n = Math.min(5 - this.mag, this.reserve); this.reserve -= n; this.mag += n; }
-  private launchDir() { const f = this.forward(), up = v3(0, 1, 0).applyQuaternion(this.cam.quaternion); return f.applyAxisAngle(v3().crossVectors(f, up).normalize(), 0.5 * Math.asin(clamp(G * this.zero / (V0 * V0), -1, 1))).normalize(); }
+  private launchDir() { const f = this.forward(), up = v3(0, 1, 0).applyQuaternion(this.cam.quaternion); return f.applyAxisAngle(v3().crossVectors(f, up).normalize(), 0.5 * Math.asin(FALL * ZERO / (V0 * V0))).normalize(); }
 
   fire() {
     if (this.phase !== "play" || this.hero || this.bolt > 0 || this.duck > 0.3) return; if (this.mag <= 0) { sound.dry(); this.reload(); return; }
     this.mag--; this.stats.shots++; const dir = this.launchDir(), from = this.cam.getWorldPosition(v3()), b: Bullet = { p: from.clone(), v: dir.clone().multiplyScalar(V0), from, t: 0, trail: [from.clone()], skip: new Set(), hero: false, hits: 0, done: false, dir };
     this.bullets.push(b); sound.shot(!!this.level.loud); this.after(0.28, () => sound.bolt()); this.bolt = 1.25; this.recoil = 1; this.flash = 1; this.bump("shot");
-    if (this.level.loud) { if (!this.masked) { this.stats.heardShots++; for (const n of this.npcs) n.alert(this, 0.4 + n.h.pos.distanceTo(from) / 340 + rand(0, 0.5)); this.message("They heard that", "bad"); } }
+    if (this.level.loud) { if (!this.masked) { this.stats.heardShots++; if (this.stats.heardShots === 1 && !this.alarm) this.message("They heard something. Wait for the bell!", "warn"); else { for (const n of this.npcs) n.alert(this, 0.4 + n.h.pos.distanceTo(from) / 340 + rand(0, 0.5)); this.message("They heard that", "bad"); } } }
     // The bullet camera is saved for the shot that ends the mission.
     const s = this.predict(b); if (s && this.left === 1 && s.n.def.role === "target" && s.lethal && s.d > 60) { b.hero = true; this.hero = { b, n: s.n, stage: "fly", t: 0, at: v3(), side: v3() }; this.scoped = false; }
     if (this.mag === 0 && this.reserve > 0) this.after(1.3, () => { this.bolt = 0; this.reload(); });
@@ -73,7 +75,7 @@ export class Game {
   private predict(b: Bullet) {
     const p = b.p.clone(), v = b.v.clone(), q = v3(), h = 1 / 240; let t = 0;
     for (let i = 0; i < 480; i++) {
-      q.copy(p); v.y -= G * h; v.x += this.wind * DRIFT * h; p.addScaledVector(v, h); t += h; let best: { n: Npc; zone: Zone; t: number } | null = null;
+      q.copy(p); v.y -= FALL * h; v.x += this.wind * DRIFT * h; p.addScaledVector(v, h); t += h; let best: { n: Npc; zone: Zone; t: number } | null = null;
       for (const n of this.npcs) { if (!n.active || n.hidden) continue; const a = q.clone().addScaledVector(n.vel, -t), c = p.clone().addScaledVector(n.vel, -t), k = n.h.hit(a, c); if (k && (!best || k.t < best.t)) best = { n, zone: k.zone, t: k.t }; }
       for (const k of this.w.boxes) { if (k.dead || k.glass) continue; const s = segBox(q, p, k); if (s && (!best || s.t < best.t)) return null; }
       if (best) return { ...best, d: p.distanceTo(b.from), lethal: (best.zone === "head" && !best.n.helmet) || (best.zone === "chest" && best.n.hp <= 78) }; if (p.y < this.w.groundY - 2) return null;
@@ -83,7 +85,7 @@ export class Game {
   private fly(b: Bullet, dt: number) {
     let left = dt; const q = v3();
     while (left > 0 && !b.done) {
-      const h = Math.min(left, 1 / 300); left -= h; b.t += h; q.copy(b.p); b.v.y -= G * h; b.v.x += this.wind * DRIFT * h; b.p.addScaledVector(b.v, h);
+      const h = Math.min(left, 1 / 300); left -= h; b.t += h; q.copy(b.p); b.v.y -= FALL * h; b.v.x += this.wind * DRIFT * h; b.p.addScaledVector(b.v, h);
       for (let guard = 0; guard < 4 && !b.done; guard++) {
         let t = 2, box: Box | null = null, bn: V3 | null = null, man: { n: Npc; zone: Zone; i: number } | null = null; if (b.p.distanceTo(b.from) < 3) break;
         for (const k of this.w.boxes) { if (k.dead) continue; const s = segBox(q, b.p, k); if (s && s.t < t) { t = s.t; box = k; bn = v3(s.nx, s.ny, s.nz); man = null; } }
@@ -100,7 +102,7 @@ export class Game {
   private impact(at: V3, n: V3, kind: string, b: Bullet) {
     const c = { stone: 0xb9ae9c, metal: 0xffd27a, wood: 0x9a6b3c, snow: 0xf2f6fb, water: 0xd8eef7, glass: 0xffffff }[kind] ?? 0xbbbbbb; this.fx.emit(at, kind === "water" ? 30 : 14, c, { dir: n, speed: kind === "water" ? 5 : 3, spread: 0.8, size: 0.05, life: 0.8, grow: 0.09 }); sound.hit(kind); this.near(at, 7); b.p.copy(at); if (b.hits === 0) this.bump("miss");
   }
-  private near(at: V3, r: number) { for (const n of this.npcs) if (n.upright && n.h.pos.distanceTo(at) < r && !this.w.blocked(n.h.pts[0], v3().copy(at).lerp(n.h.pts[0], 0.06))) n.alert(this, rand(0.3, 0.8)); }
+  private near(at: V3, r: number) { if (this.masked) r = 2.5; for (const n of this.npcs) if (n.upright && n.h.pos.distanceTo(at) < r && !this.w.blocked(n.h.pts[0], v3().copy(at).lerp(n.h.pts[0], 0.06))) n.alert(this, rand(0.3, 0.8)); }
   private strike(b: Bullet, n: Npc, zone: Zone, i: number, at: V3) {
     const dir = b.v.clone().normalize(), d = at.distanceTo(b.from), was = n.dead, r = n.hurt(this, zone, at, dir, i); b.hits++; if (b.hits === 1) this.stats.hits++;
     if (r === "helmet") { sound.hit("metal"); this.fx.emit(at, 12, 0xffe0a0, { dir: dir.clone().negate(), speed: 3, size: 0.02 }); this.message("Helmet! Hit him again", "warn"); this.bump("hit"); return; }
@@ -157,7 +159,7 @@ export class Game {
   private leaveTrail(b: Bullet) { const g = new THREE.BufferGeometry().setFromPoints(b.trail.slice(1).concat(b.p)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false })); l.frustumCulled = false; this.w.scene.add(l); this.trails.push({ l, t: 0.9 }); }
   private lookForBodies() {
     const bodies = this.npcs.filter(n => (n.dead || n.h.rag || n.cond === "crawl") && !n.escaped); if (!bodies.length) return; const c = v3();
-    for (const b of bodies) { b.h.centre(c); c.y += 0.12; for (const n of this.npcs) if (n !== b && n.state === "calm" && n.sees(c, this, this.level.sight ?? 24)) n.alert(this, rand(0.35, 0.9)); }
+    for (const b of bodies) { b.h.centre(c); c.y += 0.12; for (const n of this.npcs) if (n !== b && n.state === "calm" && !n.wary && n.sees(c, this, this.level.sight ?? 24)) n.alert(this, rand(0.35, 0.9)); }
   }
   private aimCamera(dt: number) {
     const c = this.cam, h = this.hero;
@@ -177,8 +179,17 @@ export class Game {
     this.rifle.visible = this.zoomNow < 1.6; this.rifle.position.set(0.19, -0.225 - this.duck * 0.12, -0.36 + this.recoil * 0.07); this.rifle.rotation.x = this.recoil * 0.05; this.flash *= Math.exp(-30 * dt);
     if ((this.rangeT -= dt) < 0) { this.rangeT = 0.15; this.range = this.measure(); }
   }
+  private ranged: Npc | null = null; private rangedT = 0;
+  /** Distance to the person on the chevron or on the post below it, else to whatever is behind the chevron. A person who was just measured is kept for a moment, so aiming above or ahead of them doesn't lose the reading. */
   private measure() {
-    const a = this.cam.getWorldPosition(v3()), b = a.clone().addScaledVector(this.forward(), 1200); let t = 1; if (b.y < this.w.groundY) t = (a.y - this.w.groundY) / (a.y - b.y);
-    for (const k of this.w.boxes) { if (k.dead || k.glass) continue; const s = segBox(a, b, k); if (s && s.t < t) t = s.t; } for (const n of this.npcs) if (!n.escaped && !n.hidden) { const k = n.h.hit(a, b); if (k && k.t < t) t = k.t; } return t >= 1 ? 0 : t * 1200;
+    const a = this.cam.getWorldPosition(v3()), f = this.forward(), down = v3(0, -1, 0).applyQuaternion(this.cam.quaternion), far = this.dropMil(600), seen = (n: Npc) => !n.escaped && !n.hidden;
+    for (let m = 0; m <= far; m += 0.6) {
+      const b = a.clone().addScaledVector(f, 1200).addScaledVector(down, m * 1.2); let t = 1, who: Npc | null = null;
+      for (const n of this.npcs) if (seen(n)) { const k = n.h.hit(a, b); if (k && k.t < t) { t = k.t; who = n; } }
+      if (who && m <= Math.max(0, this.dropMil(t * 1200)) + 1.5 && !this.w.blocked(a, a.clone().lerp(b, t))) { this.ranged = who; this.rangedT = 2.5; return t * 1200; }
+    }
+    const n = this.ranged; if (n && (this.rangedT -= 0.15) > 0 && seen(n)) { const c = n.h.centre(v3()).sub(a), d = c.length(); if (c.angleTo(f) < 0.03) return d; } this.ranged = null;
+    const b = a.clone().addScaledVector(f, 1200); let t = 1; if (b.y < this.w.groundY) t = (a.y - this.w.groundY) / (a.y - b.y);
+    for (const k of this.w.boxes) { if (k.dead || k.glass) continue; const s = segBox(a, b, k); if (s && s.t < t) t = s.t; } return t >= 1 ? 0 : t * 1200;
   }
 }
