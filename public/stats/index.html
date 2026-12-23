@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Stats</title>
+<style>body{margin:0;background:#0d0d16;color:#eee;font:16px/1.5 system-ui,Segoe UI,sans-serif;padding:24px}main{max-width:640px;margin:0 auto}
+h1{font-size:22px}.big{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}.big div{flex:1 1 140px;background:#1a1a28;border-radius:12px;padding:14px}
+.big b{display:block;font-size:30px}table{width:100%;border-collapse:collapse;margin:8px 0 22px}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #2a2a3c}
+input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #444;background:#1a1a28;color:#fff}a{color:#9cf}.dim{color:#9a9ab0}</style></head>
+<body><main><h1>Visitors</h1><p><a href="/">← All games</a></p><div id="out"></div>
+<form id="f" hidden><p>Enter your stats key:</p><input id="k" type="password" autocomplete="off"> <button>Show</button></form></main>
+<script>
+var out=document.getElementById("out"),f=document.getElementById("f"),k=document.getElementById("k"),key="";
+try{key=sessionStorage.getItem("lg_key")||""}catch(e){}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function load(){fetch("/api/stats?key="+encodeURIComponent(key),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){
+ if(d.live===null){out.innerHTML="<p>The visitor database isn’t connected yet. See the README, “Visitor counts”.</p>";return}
+ if(!d.unique){f.hidden=false;out.innerHTML="<p class='dim'>Playing now: <b>"+d.live.total+"</b></p>";return}
+ f.hidden=true;try{sessionStorage.setItem("lg_key",key)}catch(e){}
+ var u=d.unique,g=Object.keys(d.live.games).map(function(x){return x+": "+d.live.games[x]}).join(", ")||"nobody";
+ out.innerHTML="<div class='big'><div><b>"+d.live.total+"</b>here now</div><div><b>"+u.allTime+"</b>unique visitors, all time</div><div><b>"+u.newToday+"</b>new today</div></div>"+
+ "<p class='dim'>Right now: "+esc(g)+"</p><h2>By page (unique visitors)</h2><table>"+u.perGame.map(function(r){return"<tr><td>"+esc(r.game)+"</td><td>"+r.n+"</td></tr>"}).join("")+"</table>"+
+ "<h2>Last 14 days (unique per day)</h2><table>"+u.daily.map(function(r){return"<tr><td>"+esc(r.day)+"</td><td>"+r.n+"</td></tr>"}).join("")+"</table>"});}
+f.onsubmit=function(e){e.preventDefault();key=k.value;load()};load();setInterval(load,20000);
+</script></body></html>

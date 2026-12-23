@@ -1,0 +1,10 @@
+{
+  "name": "Demon Hunter: Void Slayer",
+  "slug": "demon-hunter",
+  "path": "/demon-hunter/",
+  "description": "Fast-paced combo action on a custom JavaScript engine. Chain attacks to build your combo meter and clear the field.",
+  "status": "live",
+  "sort_order": 2,
+  "tags": ["Action", "Combo", "Pixel art", "Keyboard"],
+  "cover": "cover.jpg"
+}

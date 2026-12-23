@@ -1,0 +1,10 @@
+{
+  "name": "Livgame",
+  "slug": "circus",
+  "path": "/circus/",
+  "description": "Customize your character and fall out of a black hole into a surreal circus world with a companion. Explore the hub and take on co-op adventures.",
+  "status": "live",
+  "sort_order": 1,
+  "tags": ["3D", "Adventure", "Co-op", "Keyboard"],
+  "cover": "cover.jpg"
+}

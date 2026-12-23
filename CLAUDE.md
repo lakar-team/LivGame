@@ -21,6 +21,14 @@ Cloudflare Pages via GitHub auto-deploy from
 - Never push to the GitHub remote or run destructive git operations without
   checking first — this project is early-stage and the deploy is live.
 
+## Site structure
+
+The site is a lobby of games (see README "Site layout"): `/` lobby, `/circus/`
+Livgame, `/demon-hunter/` a plain-HTML game from `lakar-team/demon_hunter`,
+each with its own URL, a `src/games/<slug>/game.json` + cover, and the shared
+`public/hub.js` (back button + anonymous heartbeat). Visitor counts use
+Pages Functions + a D1 database (`functions/api/`, `schema.sql`).
+
 ## Game structure (early design, subject to change)
 
 - Chapters correspond to Digital Circus episodes.
