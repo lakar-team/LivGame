@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Stock, modelMesh } from "./models";
 import { v3, rand, seeded, clamp, matStd, type Mover, type World } from "./kit";
 import type { Game, Level } from "./game";
 import type { Look, Pose, Item } from "./human";
@@ -15,52 +16,58 @@ const coldOpen: Level = {
   story: "A smuggler is walking the quay before the port wakes up. He won't be alone, so be sure it's him.",
   intel: ["Red beanie, black coat", "Carries a steel case", "Dock workers wear hi-vis. One of them owns a red beanie too"],
   challenge: "Dead weight: drop the crane's load on him", challengeHint: "Shoot the hook",
-  targetsLine: "Red beanie, black coat, steel case", perch: [0, 24, 0], look: [2, 4, -138], arc: [0.42, 0.24], wind: 0, zero: 150, ambience: "sea", mags: 3, parapet: 0x6d6a66,
-  tips: ["Right-click (or SCOPE) to look through the scope. Scroll to zoom.", "Hold Shift to steady your breath, then click to fire.", "The number beside the crosshair is the distance. Match ZERO to it with Q and E.", "Head: dead at once. Body: wounded, and wounded men run, crawl and shout."],
+  targetsLine: "Red beanie, black coat, steel case", perch: [0, 24, 0], look: [2, 4, -138], arc: [0.42, 0.24], wind: 1.8, windGust: 0.8, zero: 150, ambience: "sea", mags: 3, models: true, parapet: 0x6d6a66,
+  tips: ["Right-click (or SCOPE) to look through the scope. Scroll to zoom.", "Hold Shift to steady your breath, then click to fire.", "The dial on the right is your ZERO. Turn it with Q and E until it matches the distance.", "The gauge at the top is the wind. Hold your breath and an orange mark shows where it will push the bullet.", "Head: dead at once. Body: wounded, and wounded men run, crawl and shout."],
   won3: g => g.stats.envKills > 0,
   build(g) {
     const w = g.w, r = seeded(11);
-    w.sky(0x4a6fa8, 0xf6b98a, 0x7c8fa6, { sun: v3(-0.65, 0.16, -1), sunColor: 0xffd2a0, sunSize: 0.0006 });
-    w.light({ sun: 0xffc896, sunI: 3.1, from: v3(-0.75, 0.62, 0.55), at: v3(0, 0, -142), sky: 0xb9cdf0, ground: 0x6a5a50, hemiI: 1.15, range: 62, fog: [0xe8b793, 190, 900] });
-    w.sea(0.2, 0x3f6f86, -250);
-    w.box(0, -3, -152, 460, 5, 46, 0x8d8a84); w.box(0, -3, -240, 900, 5, 132, 0x6f7468); w.box(0, 2, -129.4, 460, 0.25, 0.8, 0xe0b02c, { solid: false }); w.box(0, 2, -153, 120, 0.02, 0.18, 0xe9e4d4, { solid: false });
-    for (let x = -120; x <= 120; x += 8) { w.cyl(x, 2, -130.6, 0.2, 0.26, 0.6, 0x2b2b2e); w.box(x, 0.2, -128.8, 0.8, 1.5, 0.35, 0x16181a, { solid: false }); }
-    const cols = [0xb5432f, 0x2f6f9f, 0x3f8a5a, 0xd39a2d, 0x8a8f94, 0x7a3f6a];
-    const cont = (x: number, y: number, z: number, c: number, yaw = 0) => { w.box(x, y, z, 6, 2.6, 2.44, c, { yaw, kind: "metal" }); for (let i = -5; i <= 5; i++) { const a = i * 0.54; w.box(x + Math.cos(yaw) * a + Math.sin(yaw) * 1.24, y + 0.15, z - Math.sin(yaw) * a + Math.cos(yaw) * 1.24, 0.12, 2.3, 0.05, new THREE.Color(c).multiplyScalar(0.72).getHex(), { yaw, solid: false }); } };
-    for (let i = 0; i < 16; i++) if (i < 5 || i > 10) { w.tower(-230 + i * 30, 2, -210 - r() * 40, 26, 8 + r() * 16, 20, pick(r, ["#6e6257", "#59636b", "#7b5f50"]), "#ffd890", 0.15); } for (let i = 0; i < 14; i++) w.ball(-420 + i * 65, -6, -330 - r() * 40, 46 + r() * 20, 0x7c8a86, { sy: 0.5 });
-    for (let i = 0; i < 9; i++) for (let k = 0; k < 1 + Math.floor(r() * 3); k++) cont(-52 + i * 13 + r() * 2, 2 + k * 2.6, -166 - r(), pick(r, cols));
-    cont(-34, 2, -152, 0x2f6f9f, 0.2); cont(-34.3, 4.6, -152.2, 0xb5432f, 0.16); cont(26, 2, -156, 0x3f8a5a, -0.12); cont(45, 2, -150, 0xd39a2d, PI / 2); cont(45, 4.6, -150, 0x8a8f94, PI / 2);
-    w.tower(-70, 2, -205, 40, 16, 20, "#6e6257", "#ffd890", 0.18); w.tower(-15, 2, -212, 56, 11, 22, "#59636b", "#ffd890", 0.12); w.tower(50, 2, -208, 46, 20, 20, "#7b5f50", "#ffd890", 0.2);
+    w.sky(0x4a78b8, 0xf8c79c, 0x7c8fa6, { sun: v3(-0.65, 0.16, -1), sunColor: 0xffd2a0, sunSize: 0.0006 }); w.skyLight(g.r, 0.75);
+    w.light({ sun: 0xffcf9e, sunI: 3.4, from: v3(-0.75, 0.62, 0.55), at: v3(0, 0, -146), sky: 0xc4d6f4, ground: 0x7a6a5e, hemiI: 0.7, range: 62, fog: [0xecc4a4, 210, 980] });
+    w.calmSea(0.2, 0x2f6a80, -200); const S = new Stock();
+    w.concrete(0, -3, -152, 460, 5, 46, 0xb4aea4); w.box(0, -3, -240, 900, 5, 130, 0x767b6c); w.box(0, 2, -129.4, 460, 0.25, 0.8, 0xe0b02c, { solid: false }); w.box(0, 2, -153, 120, 0.04, 0.18, 0xe9e4d4, { solid: false });
+    for (const x of [3, 15]) w.box(x, 2, -146, 0.14, 0.05, 32, 0x55585c, { solid: false });      // crane rails
+    for (let x = -120; x <= 120; x += 8) { S.put("bollard", x, 2, -130.6); w.collider(x, 2, -130.6, 0.5, 0.6, 0.5, { kind: "metal" }); w.box(x + 4, 0.2, -128.8, 0.8, 1.5, 0.35, 0x16181a, { solid: false }); }
+    const cols = [0xc4513a, 0x2f7cb0, 0x3f9a66, 0xe0a531, 0xa9b0b5, 0x8a4a78];
+    const cont = (x: number, y: number, z: number, c: number, yaw = 0) => { S.put("container", x, y, z, yaw, c); w.collider(x, y, z, 6.06, 2.59, 2.44, { yaw, kind: "metal" }); };
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 1 + Math.floor(r() * 3); k++) cont(-51 + i * 13 + r() * 0.4, 2 + k * 2.6, -166 - r() * 0.3, pick(r, cols));
+    cont(-34, 2, -152, cols[1], 0.2); cont(-34.3, 4.6, -152.2, cols[0], 0.16); cont(26, 2, -156, cols[2], -0.12); cont(45, 2, -150, cols[3], PI / 2); cont(45, 4.6, -150, cols[4], PI / 2);
+    // sheds, then the town on the slope behind
+    const shed = [0x8fb0bd, 0xd8b48c, 0xb9c2a8, 0xc98f78, 0xa7b4c6, 0xd9cfb8]; for (let i = 0; i < 6; i++) { S.put("warehouse", -76 + i * 29, 2, -201, 0, shed[i]); w.collider(-76 + i * 29, 2, -201, 24, 7.5, 12, { kind: "metal" }); }
+    const walls = [0xf2e3c6, 0xe8b79a, 0xd9dfe2, 0xf0cf98, 0xc9d6c4, 0xe3c4b4], wide: Record<string, number> = { house_a: 6.6, house_b: 8, house_c: 13 }, H = Object.keys(wide);
+    for (let row = 0; row < (w.lowPower ? 2 : 3); row++) { w.box(0, 2, -240 - row * 17, 420, 1 + row * 3.2, 15, 0x7d8468); for (let x = -150 + row * 3; x < 150;) { const n = pick(r, H); x += wide[n] / 2; S.put(n, x, 3 + row * 3.2, -240 - row * 17, (r() - 0.5) * 0.05, pick(r, walls)); x += wide[n] / 2 + (r() < 0.25 ? 5 : 0.4); } }
+    for (let i = 0; i < 14; i++) w.ball(-420 + i * 65, -6, -350 - r() * 40, 50 + r() * 20, 0x7f9080, { sy: 0.55 });
     // crane with a container on the hook
-    const cx = 9, cz = -146, y = 0xe0a526; for (const s of [-1, 1]) for (const t of [-1, 1]) w.box(cx + s * 6, 2, cz - 12 + t * 3, 0.7, 24, 0.7, y, { kind: "metal" });
-    w.box(cx, 25.4, cz - 12, 13, 1.1, 7, y, { kind: "metal" }); w.box(cx, 26.5, cz - 1, 1.5, 1.2, 38, y, { kind: "metal" }); w.box(cx, 27.7, cz - 14, 3.4, 2.4, 3.4, 0xf0ead8); w.box(cx, 28.2, cz - 12.2, 2.8, 1.3, 0.2, 0x253844, { solid: false });
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) w.beam([cx + s * 6, 2 + i * 6, cz - 15], [cx + s * 6, 8 + i * 6, cz - 9], 0.12, y);
-    const load = w.mover(cx, 13.5, cz); load.box(0, 0, 0, 6, 2.6, 2.44, 0xb5432f, { kind: "metal" }); for (let i = -5; i <= 5; i++) load.box(i * 0.54, 0.15, 1.24, 0.12, 2.3, 0.05, 0x80301f, { solid: false });
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.4, 6), new THREE.MeshStandardMaterial({ color: 0x1b1b1b })); cable.position.set(cx, 21.9, cz); w.scene.add(cable);
-    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 0.75), new THREE.MeshStandardMaterial({ color: 0xffcf2e, emissive: 0x5a3c00 })); hook.position.set(cx, 17.3, cz); hook.castShadow = true; w.scene.add(hook);
-    const slings = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.7, 5), cable.material); m.position.set(cx + s * 1.25, 16.5, cz); m.rotation.z = s * 1.2; slings.add(m); } w.scene.add(slings);
+    const cx = 9, cz = -146; S.put("crane", cx, 2, cz - 12); for (const s of [-1, 1]) for (const t of [-1, 1]) w.collider(cx + s * 5.6, 2, cz - 12 + t * 3.15, 0.95, 24, 0.95, { kind: "metal" });
+    w.collider(cx, 25.6, cz - 12, 11.5, 1.3, 7, { kind: "metal" }); w.collider(cx, 26.8, cz - 10, 2.6, 2, 30, { kind: "metal" }); w.box(cx, 26.2, cz, 2.2, 0.7, 1.8, 0x33383d, { solid: false });
+    const load = w.mover(cx, 13.5, cz); load.solid(0, 0, 0, 6.06, 2.59, 2.44, { kind: "metal" }); load.group.add(modelMesh("container", cols[0]));
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.6 }), cable = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 8.7, 6), dark); m.position.set(cx + s * 0.22, 22.2, cz); m.castShadow = true; cable.add(m); } w.scene.add(cable);
+    const hook = modelMesh("hook"); hook.position.set(cx, 16.65, cz); hook.scale.setScalar(1.15); w.scene.add(hook);
+    const slings = new THREE.Group(); for (const s of [-1, 1]) for (const t of [-1, 1]) { const a = v3(cx, 16.62, cz), b = v3(cx + s * 2.9, 16.08, cz + t * 1.1), m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, a.distanceTo(b), 5), dark); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(v3(0, 1, 0), b.sub(a).normalize()); slings.add(m); } w.scene.add(slings);
     const drop = () => { if (g.vars.drop) return; g.vars.drop = 1; hook.visible = slings.visible = false; hk.dead = cb.dead = true; sound.hit("metal"); };
-    const hk = w.collider(cx, 16.8, cz, 0.8, 1, 0.8, { kind: "metal", onHit: drop }), cb = w.collider(cx, 17.8, cz, 0.24, 8, 0.24, { kind: "metal", onHit: drop });
+    const hk = w.collider(cx, 16.5, cz, 0.95, 1.6, 0.8, { kind: "metal", onHit: drop }), cb = w.collider(cx, 18.1, cz, 0.6, 7.7, 0.24, { kind: "metal", onHit: drop });
     g.vars.drop = 0; w.updaters.push(dt => {
       if (g.vars.drop !== 1) return; load.vy -= 9.81 * dt; const p = load.group.position;
       for (const n of g.npcs) if (n.active && Math.abs(n.h.pos.x - p.x) < 3.3 && Math.abs(n.h.pos.z - p.z) < 1.6 && p.y < n.h.pos.y + 1.75) n.crush(g, "crushed");
       if (p.y <= 2) { p.y = 2; load.vy = 0; g.vars.drop = 2; load.move(0); sound.crash(); g.fx.emit(v3(cx, 2.2, cz + 1.4), 60, 0xb9ae9c, { spread: 5, size: 0.14, life: 1.5, g: 2, grow: 0.7 }); for (const n of g.npcs) if (n.h.pos.distanceTo(p) < 30) n.alert(g); }
     });
     // fishing boat
-    const b = w.mover(-24, 0.2, -124); b.box(0, 0, 0, 12, 1.7, 3.8, 0x2d5f86, { kind: "wood" }); b.box(0, 1.7, 0, 12.4, 0.22, 4.1, 0xf0ead8, { kind: "wood" }); b.box(-2.6, 1.9, 0, 3.2, 2.5, 2.6, 0xf4f1e6, { kind: "wood" }); b.box(-2.6, 3, 1.32, 2.4, 0.8, 0.05, 0x243845, { solid: false }); b.box(-2.6, 4.4, 0, 3.6, 0.2, 3, 0xb5432f); b.box(2.4, 1.9, 0, 0.18, 5.4, 0.18, 0x5a4636); b.box(6.2, 0.5, 0, 0.9, 1.4, 2.4, 0x2d5f86, { solid: false });
-    let t0 = 0; w.updaters.push((dt, t) => { b.vy = (Math.sin(t * 0.9) * 0.12 - t0) / Math.max(dt, 0.004); t0 = Math.sin(t * 0.9) * 0.12; b.vy = clamp(b.vy, -0.3, 0.3); });
-    w.cyl(105, 0, -330, 3.2, 5, 34, 0xf0ead8, { seg: 18 }); w.cyl(105, 12, -330, 4.2, 4.6, 7, 0xb5432f, { solid: false, seg: 18 }); w.cyl(105, 34, -330, 2.4, 2.4, 4, 0xffe9a8, { glow: true, solid: false }); w.cyl(105, 38, -330, 0.2, 3, 3, 0xb5432f, { solid: false });
-    for (let i = 0; i < 9; i++) { const q = r(); w.box(-20 + i * 6.3 + q, 2, -161 + r() * 3, 1.1, 1, 1.1, 0x9a6b3c, { yaw: q, kind: "wood" }); }
+    const b = w.mover(-52, 0.2, -124); b.group.add(modelMesh("boat")); b.solid(-0.5, 0, 0, 11, 1.4, 3.7, { kind: "wood" }); b.solid(-1.9, 1.1, 0, 3.2, 2.5, 2.4, { kind: "wood" }); b.solid(2.25, 1.1, 0, 0.2, 5.1, 0.2, { kind: "wood" });
+    let t0 = 0; w.updaters.push((dt, t) => { b.vy = (Math.sin(t * 0.9) * 0.12 - t0) / Math.max(dt, 0.004); t0 = Math.sin(t * 0.9) * 0.12; b.vy = clamp(b.vy, -0.3, 0.3); b.group.rotation.x = Math.sin(t * 0.7) * 0.018; });
+    w.cyl(105, 0, -330, 3.2, 5, 34, 0xf0ead8, { seg: 28 }); w.cyl(105, 12, -330, 4.2, 4.6, 7, 0xb5432f, { solid: false, seg: 28 }); w.cyl(105, 34, -330, 4, 4, 0.5, 0x33383d, { solid: false, seg: 28 }); w.cyl(105, 34.4, -330, 2.4, 2.4, 3.6, 0xffe9a8, { glow: true, solid: false }); w.cyl(105, 38, -330, 0.2, 3, 3, 0xb5432f, { solid: false, seg: 28 });
+    for (let i = 0; i < 9; i++) { const q = r(), x = -20 + i * 6.3 + q, z = -161 + r() * 2; if (Math.abs(x - 7.6) < 2.2) continue; S.put(i % 3 === 1 ? "sacks" : "crate", x, 2, z, q); w.collider(x, 2, z, 1.1, i % 3 === 1 ? 0.65 : 1.08, 1.1, { yaw: q, kind: "wood" }); }
+    S.put("truck", 58, 2, -141, PI / 2 + 0.05, 0xd8e2ea); w.collider(58, 2, -141, 9.6, 1.2, 2.4, { yaw: 0.05, kind: "metal" }); S.put("container", 56.5, 3.16, -141, 0.05, cols[1]); w.collider(56.5, 3.16, -141, 6.06, 2.59, 2.44, { yaw: 0.05, kind: "metal" }); w.collider(61, 2.6, -141.1, 2, 2.4, 2.3, { yaw: 0.05, kind: "metal" });
+    S.put("forklift", 31, 2, -149.5, 0.7); w.collider(31, 2, -149.5, 1.2, 2.2, 2, { yaw: 0.7, kind: "metal" }); S.put("pallet", -7, 2, -149.8, 0.3); S.put("pallet", -7, 2.15, -149.8, 0.36); S.put("pallet", -7, 2.3, -149.8, 0.28); for (const [x, z] of [[-17, -132.4], [21, -132.6], [-42, -132.2]]) S.put("rope", x, 2, z);
     for (const [x, z] of [[-13, -150], [-12.3, -150.4], [-12.8, -149.3]]) g.barrel(x, 2, z);
-    for (let i = -2; i <= 2; i++) { w.cyl(i * 24, 2, -162, 0.09, 0.13, 8, 0x3a3d40); w.box(i * 24, 9.9, -161.2, 0.3, 0.16, 1.9, 0x3a3d40, { solid: false }); w.box(i * 24, 9.8, -160.5, 0.26, 0.1, 0.5, 0xffe2a0, { glow: true, solid: false }); }
+    for (let i = -2; i <= 2; i++) { S.put("lamp", i * 24, 2, -163.4); w.collider(i * 24, 2, -163.4, 0.2, 8, 0.2, { kind: "metal" }); w.box(i * 24, 10.24, -161.6, 0.26, 0.05, 0.6, 0xffe2a0, { glow: true, solid: false }); }
+    S.put("mast", 17.5, 2, -133); w.windsock(17.5, 8.4, -133, () => g.wind, 1.25); S.addTo(w.scene);
 
-    const hv = (o: Look): Look => ({ style: "vest", top: 0xf07a1a, shirt: 0x46525e, pants: 0x2f3a4a, ...o });
-    g.npc({ role: "target", name: "The Smuggler", look: { skin: SKIN[1], hair: 0x2a1d14, beard: 0x2a1d14, hat: "beanie", hatColor: 0xc21f1f, style: "coat", top: 0x17181c, shirt: 0x4c5258, pants: 0x1c1d22, gloves: 0x17130f }, item: "case", at: [-24, 2, -134],
-      steps: [{ at: [-24, 2, -134], face: 0.3, do: "idle", for: 4 }, { at: [-8, 2, -141], face: 0, do: "idle", for: 6 }, { at: [9, 2, -146], face: -0.2, do: "idle", for: 9 }, { at: [24, 2, -140], face: PI / 2, do: "talk", for: 8 }, { at: [9, 2, -146], face: 0.4, do: "idle", for: 8 }], exit: [[12, 2, -152], [16, 2, -163], [16, 2, -190]] });
-    g.npc({ role: "civ", look: hv({ skin: SKIN[2], hat: "hardhat", hatColor: 0xf2f2ee, hair: HAIR[0] }), at: [25.6, 2, -140], face: -PI / 2, steps: [{ do: "talk", for: 12 }, { do: "phone", item: "phone", for: 9 }, { do: "idle", item: null, for: 5 }], exit: [[36, 2, -146], [38, 2, -164]] });
-    g.npc({ role: "civ", look: hv({ skin: SKIN[0], hat: "beanie", hatColor: 0xc21f1f, hair: HAIR[3], beard: HAIR[3] }), at: [-3, 2, -156], steps: [{ at: [-3, 2, -156], face: 0, do: "smoke", item: "cig", for: 9 }, { at: [-19, 2, -154], face: 1, do: "idle", for: 6 }, { at: [6, 2, -157], do: "phone", item: "phone", for: 7 }], exit: [[2, 2, -163], [2, 2, -190]] });
-    g.npc({ role: "civ", look: hv({ skin: SKIN[3], hat: "hardhat", hatColor: 0xf2c230, hair: null }), item: "broom", at: [36, 2, -135], face: 0, steps: [{ do: "sweep", for: 14 }, { at: [32, 2, -136], do: "sweep", for: 9 }, { at: [38, 2, -138], do: "sweep", for: 9 }], exit: [[38, 2, -146], [38, 2, -164]] });
-    g.npc({ role: "guard", name: "Minder", look: { skin: SKIN[2], hair: null, style: "jacket", top: 0x2c2f33, shirt: 0x101113, pants: 0x202226, glasses: true }, item: "pistol", at: [-36, 2, -140], steps: [{ at: [-36, 2, -140], face: 0.6, do: "idle", for: 8 }, { at: [-29, 2, -146], face: 0.8, do: "idle", for: 9 }] });
+    const hv = (o: Look): Look => ({ model: true, style: "vest", top: 0xf07a1a, shirt: 0x46525e, pants: 0x2f3a4a, ...o });
+    g.npc({ role: "target", name: "The Smuggler", look: { model: true, skin: SKIN[1], hair: 0x2a1d14, beard: 0x2a1d14, hat: "beanie", hatColor: 0xc21f1f, style: "coat", top: 0x26282e, shirt: 0x4c5258, pants: 0x1c1d22, gloves: 0x17130f }, item: "case", at: [-24, 2, -134],
+      steps: [{ at: [-24, 2, -134], face: 0.3, do: "idle", for: 4 }, { at: [-8, 2, -141], face: 0, do: "idle", for: 6 }, { at: [9, 2, -146], face: -0.2, do: "idle", for: 9 }, { at: [24, 2, -140], face: PI / 2, do: "talk", for: 8 }, { at: [9, 2, -146], face: 0.4, do: "idle", for: 8 }], exit: [[8, 2, -152], [7.6, 2, -163], [7.6, 2, -190]] });
+    g.npc({ role: "civ", look: hv({ skin: SKIN[2], hat: "hardhat", hatColor: 0xf2f2ee, hair: HAIR[0], face: "d", beard: HAIR[0] }), at: [25.6, 2, -140], face: -PI / 2, steps: [{ do: "talk", for: 12 }, { do: "phone", item: "phone", for: 9 }, { do: "idle", item: null, for: 5 }], exit: [[36, 2, -146], [38, 2, -164]] });
+    g.npc({ role: "civ", look: hv({ skin: SKIN[0], hat: "beanie", hatColor: 0xc21f1f, hair: HAIR[3], beard: HAIR[3] }), at: [-3, 2, -156], steps: [{ at: [-3, 2, -156], face: 0, do: "smoke", item: "cig", for: 9 }, { at: [-19, 2, -154], face: 1, do: "idle", for: 6 }, { at: [6, 2, -157], do: "phone", item: "phone", for: 7 }], exit: [[7.6, 2, -161], [7.6, 2, -190]] });
+    g.npc({ role: "civ", look: hv({ skin: SKIN[3], hat: "hardhat", hatColor: 0xf2c230, hair: null, face: "b" }), item: "broom", at: [36, 2, -135], face: 0, steps: [{ do: "sweep", for: 14 }, { at: [32, 2, -136], do: "sweep", for: 9 }, { at: [38, 2, -138], do: "sweep", for: 9 }], exit: [[38, 2, -146], [38, 2, -164]] });
+    g.npc({ role: "guard", name: "Minder", look: { model: true, skin: SKIN[2], hair: null, style: "jacket", top: 0x2c2f33, shirt: 0x101113, pants: 0x202226, glasses: true }, item: "pistol", at: [-36, 2, -140], steps: [{ at: [-36, 2, -140], face: 0.6, do: "idle", for: 8 }, { at: [-29, 2, -146], face: 0.8, do: "idle", for: 9 }] });
   },
 };
 
@@ -184,7 +191,7 @@ const rearWindow: Level = {
 const bell: Level = {
   id: "bell", name: "For Whom the Bell Tolls", place: "Mountain monastery, 07:00", hook: "Your rifle is loud. The bell is louder.",
   story: "A warlord and his three lieutenants have taken over a monastery. The suppressor is gone, and the valley carries every sound. Fire only while the bell is ringing.",
-  intel: ["Four targets, all in black berets", "Soldiers in helmets guard them: the first head shot only knocks the helmet off", "The monks in brown robes are hostages. They won't give you away", "It is a long shot with wind. Watch the arrow"],
+  intel: ["Four targets, all in black berets", "Soldiers in helmets guard them: the first head shot only knocks the helmet off", "The monks in brown robes are hostages. They won't give you away", "It is a long shot with wind. Watch the gauge, and hold your breath to see the drift"],
   challenge: "Perfect cover: every shot under the bell", targetsLine: "Black berets", perch: [0, 72, 0], look: [0, 44, -372], arc: [0.17, 0.11], loud: true, wind: 3.2, windGust: 1.3, zero: 350, ambience: "wind", mags: 4, parapet: 0x8a8a88, raiseTime: 7, shock: 6.5, sight: 15, guardAim: 0.16,
   won3: g => g.stats.heardShots === 0,
   build(g) {

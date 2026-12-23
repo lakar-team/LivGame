@@ -76,6 +76,8 @@ export class Mover {
     if (!this.glow.empty) this.group.add(new THREE.Mesh(this.glow.geometry(), matGlow));
     return this;
   }
+  /** A collider with nothing drawn, for parts that are shown by a model. */
+  solid(x: number, y: number, z: number, w: number, h: number, d: number, o: BoxOpt = {}) { const p = this.group.position, b = this.w.collider(p.x + x, p.y + y, p.z + z, w, h, d, o); this.boxes.push({ b, ox: x, oy: y + h / 2, oz: z }); return b; }
   move(dt: number) {
     const p = this.group.position; p.x += this.vx * dt; p.y += this.vy * dt;
     for (const { b, ox, oy, oz } of this.boxes) { b.x = p.x + ox; b.y = p.y + oy; b.z = p.z + oz; b.vx = this.vx; b.vy = this.vy; }
@@ -173,6 +175,34 @@ export class World {
     s.mapSize.set(this.lowPower ? 2048 : 4096, this.lowPower ? 2048 : 4096); s.bias = -0.0004; s.normalBias = 0.04;
     if (o.fog) this.scene.fog = new THREE.Fog(o.fog[0], o.fog[1], o.fog[2]);
   }
+  /** Lights the scene softly from the sky that has been drawn so far. Call it straight after sky(). */
+  skyLight(r: THREE.WebGLRenderer, strength: number) { const g = new THREE.PMREMGenerator(r); this.env = g.fromScene(this.scene, 0.03, 0.1, 100); g.dispose(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = strength; }
+  private env: THREE.WebGLRenderTarget | null = null;
+  /** Solid block whose top is poured concrete: slabs, stains and joints. */
+  concrete(x: number, y: number, z: number, w: number, h: number, d: number, color: number, slab = 6) {
+    this.collider(x, y, z, w, h, d); const c = document.createElement("canvas"); c.width = c.height = 1024; const q = c.getContext("2d")!, r = seeded(9); q.fillStyle = "#d8d8d8"; q.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { q.fillStyle = `rgba(${r() < 0.5 ? "0,0,0" : "255,255,255"},${r() * 0.09})`; q.fillRect(i * 256, j * 256, 256, 256); }
+    for (let i = 0; i < 90; i++) { const a = r() * 1024, b = r() * 1024, s = 12 + r() * 90, g = q.createRadialGradient(a, b, 0, a, b, s), k = r() < 0.65 ? "30,26,22" : "255,250,240"; g.addColorStop(0, `rgba(${k},${0.05 + r() * 0.1})`); g.addColorStop(1, `rgba(${k},0)`); q.fillStyle = g; q.fillRect(a - s, b - s, s * 2, s * 2); }
+    for (let i = 0; i < 9000; i++) { q.fillStyle = r() < 0.5 ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.08)"; q.fillRect(r() * 1024, r() * 1024, 2, 2); }
+    q.strokeStyle = "rgba(20,18,16,.42)"; q.lineWidth = 4; for (let i = 0; i < 4; i++) { q.beginPath(); q.moveTo(i * 256 + 2, 0); q.lineTo(i * 256 + 2, 1024); q.moveTo(0, i * 256 + 2); q.lineTo(1024, i * 256 + 2); q.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.repeat.set(w / slab / 4, d / slab / 4);
+    const top = new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.88 }), side = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.62), roughness: 0.95 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, top, side, side, side]); m.position.set(x, y + h / 2, z); m.receiveShadow = true; this.scene.add(m);
+  }
+  /** Smooth water that mirrors the sky, with small moving ripples. */
+  calmSea(y: number, color: number, z: number) {
+    this.water = y; const N = 512, c = document.createElement("canvas"); c.width = c.height = N; const q = c.getContext("2d")!, im = q.createImageData(N, N), r = seeded(3), W = Array.from({ length: 34 }, () => { const a = Math.round((r() - 0.5) * 46), b = 3 + Math.floor(r() * 30); return { a, b, p: r() * 6.28, k: 1 / Math.hypot(a, b) ** 0.8 }; });
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let dx = 0, dy = 0; for (const w of W) { const s = Math.cos((w.a * i + w.b * j) / N * 6.2832 + w.p) * w.k; dx += s * w.a; dy += s * w.b; } const n = v3(-dx * 0.012, -dy * 0.012, 1).normalize(), o = (j * N + i) * 4; im.data[o] = n.x * 127 + 128; im.data[o + 1] = n.y * 127 + 128; im.data[o + 2] = n.z * 127 + 128; im.data[o + 3] = 255; }
+    q.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(29, 18); t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1000), new THREE.MeshStandardMaterial({ color, roughness: 0.16, metalness: 0.25, normalMap: t, normalScale: new THREE.Vector2(0.55, 0.55) })); m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = true; this.scene.add(m);
+    this.updaters.push((_d, s) => { t.offset.set(s * 0.004, s * 0.007); });
+  }
+  /** A windsock on a mast (the mast model is placed by the level). It swings and lifts with the wind. */
+  windsock(x: number, y: number, z: number, wind: () => number, scale = 1) {
+    const g = new THREE.Group(), n = 5, segs: THREE.Group[] = []; g.position.set(x, y, z); g.scale.setScalar(scale); let par: THREE.Object3D = g;
+    for (let i = 0; i < n; i++) { const s = new THREE.Group(); if (i) s.position.x = 0.5; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3 - i * 0.034, 0.3 - (i + 1) * 0.034, 0.5, 14, 1, true).rotateZ(Math.PI / 2).translate(0.25, 0, 0), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf6f2e8 : 0xff5a1f, side: THREE.DoubleSide, roughness: 0.8 })); m.castShadow = true; s.add(m); par.add(s); par = s; segs.push(s); }
+    this.scene.add(g); this.updaters.push((_d, t) => { const w = wind(), k = clamp(Math.abs(w) / 6, 0, 1), droop = 1.45 * (1 - k) ** 1.6; g.rotation.y = (w < 0 ? Math.PI : 0) + Math.sin(t * 0.7) * 0.18; segs.forEach((s, i) => { s.rotation.z = -(i ? droop * 0.16 : droop * 0.42) + Math.sin(t * (3 + k * 6) - i * 1.1) * (0.03 + k * 0.05); }); });
+  }
   ground(color: number, size = 3000) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
     m.rotation.x = -Math.PI / 2; m.position.y = this.groundY; m.receiveShadow = true; this.scene.add(m);
@@ -193,7 +223,8 @@ export class World {
   /** First solid thing on the segment (glass is skipped). */
   blocked(a: V3, b: V3) { for (const k of this.boxes) if (!k.dead && !k.glass && segBox(a, b, k)) return true; return false; }
   dispose() {
-    this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const a = m.material as THREE.MeshStandardMaterial | undefined; if (a?.map) { a.map.dispose(); a.emissiveMap?.dispose(); a.dispose(); } });
+    this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const a = m.material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined; for (const k of Array.isArray(a) ? a : a ? [a] : []) if (k.map || k.normalMap) { k.map?.dispose(); k.normalMap?.dispose(); k.emissiveMap?.dispose(); k.dispose(); } if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); if ((m as THREE.SkinnedMesh).isSkinnedMesh) (m as THREE.SkinnedMesh).skeleton.dispose(); });
+    this.env?.dispose();
     this.sun.shadow.map?.dispose();
   }
 }

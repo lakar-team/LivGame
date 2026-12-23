@@ -1,15 +1,20 @@
 // A person is 13 joint points. While alive an animation places the points; once hit, a Verlet ragdoll
 // (Jakobsen's method, as used in the first Hitman) moves the very same points, so there is never a visible switch.
 import * as THREE from "three";
+import { Body, DIM } from "./body";
 import { Parts, matStd, matStdDouble, v3, clamp, type V3, type Box, type World } from "./kit";
 
 export const HEAD = 0, SHL = 1, SHR = 2, HPL = 3, HPR = 4, ELL = 5, ELR = 6, HAL = 7, HAR = 8, KNL = 9, KNR = 10, FTL = 11, FTR = 12, NP = 13;
 const UA = 0.29, FA = 0.27, TH = 0.45, SN = 0.42, SPINE = 0.48;
+/** Body proportions. The simple built-in figures and the character models differ a little. */
+export interface Dims { UA: number; FA: number; TH: number; SN: number; SPINE: number; SH: number; HP: number; HEAD: number; HK: number; AK: number }
+const PLAIN: Dims = { UA, FA, TH, SN, SPINE, SH: 0.19, HP: 0.1, HEAD: 0.215, HK: 1, AK: 1 };
 
 export interface Look {
   skin?: number; hair?: number | null; hairStyle?: "short" | "long" | "bun"; beard?: number; glasses?: boolean;
   hat?: "beanie" | "cap" | "fedora" | "hardhat" | "helmet" | "officer" | "chef" | "beret" | "hood"; hatColor?: number;
   top?: number; style?: "jacket" | "coat" | "shirt" | "vest" | "dress" | "robe"; shirt?: number; tie?: number; pants?: number; shoes?: number; scarf?: number; gloves?: number; armband?: number;
+  model?: boolean; face?: "a" | "b" | "c" | "d";      // use the character model, and which of its faces
 }
 export type Item = "rifle" | "sniper" | "case" | "glass" | "phone" | "cig" | "binoc" | "guitar" | "pistol" | "brush" | "pan" | "radio" | "broom";
 
@@ -151,36 +156,40 @@ function ik(a: V3, end: V3, mid: V3, l1: number, l2: number, hint: V3) {
   mid.copy(a).addScaledVector(_d, x).addScaledVector(_h, y);
 }
 const ELB = v3(0, -0.55, -1), KNF = v3(0, 0, 1), KNP = v3(0, -1, 0.1), hintL = v3(), hintR = v3();
-function solve(q: P, out: V3[]) {
-  const cl = Math.cos(q.lean), sl = Math.sin(q.lean), ss = Math.sin(q.side), hip = v3(0, q.h, q.pz);
+function solve(q: P, out: V3[], d: Dims) {
+  const cl = Math.cos(q.lean), sl = Math.sin(q.lean), ss = Math.sin(q.side), hip = v3(0, q.h * d.HK, q.pz);
   const up = v3(ss, cl, sl).normalize(), fw = v3(0, -sl, cl), rt = v3(1, 0, 0).addScaledVector(up, -up.x).normalize();
-  const sm = hip.clone().addScaledVector(up, SPINE), T = (a: number[]) => sm.clone().addScaledVector(rt, a[0]).addScaledVector(up, a[1]).addScaledVector(fw, a[2]);
-  out[HPL].copy(hip).addScaledVector(rt, 0.1); out[HPR].copy(hip).addScaledVector(rt, -0.1);
-  out[SHL].copy(sm).addScaledVector(rt, 0.19); out[SHR].copy(sm).addScaledVector(rt, -0.19);
-  out[HEAD].copy(sm).addScaledVector(up, 0.215).addScaledVector(fw, 0.02 + Math.max(0, q.nod) * 0.06);
+  const sm = hip.clone().addScaledVector(up, d.SPINE), T = (a: number[]) => sm.clone().addScaledVector(rt, a[0] * d.AK).addScaledVector(up, a[1] * (a[1] > 0 ? 1 : d.AK)).addScaledVector(fw, a[2] * (d.AK + 1) / 2);
+  out[HPL].copy(hip).addScaledVector(rt, d.HP); out[HPR].copy(hip).addScaledVector(rt, -d.HP);
+  out[SHL].copy(sm).addScaledVector(rt, d.SH); out[SHR].copy(sm).addScaledVector(rt, -d.SH);
+  out[HEAD].copy(sm).addScaledVector(up, d.HEAD).addScaledVector(fw, 0.02 + Math.max(0, q.nod) * 0.06);
   out[HAL].copy(T(q.hl)); out[HAR].copy(T(q.hr));
   hintL.copy(ELB).setX(0.45); hintR.copy(ELB).setX(-0.45); if (q.prone) { hintL.set(1, 0.3, 0); hintR.set(-1, 0.3, 0); }
-  ik(out[SHL], out[HAL], out[ELL], UA, FA, hintL); ik(out[SHR], out[HAR], out[ELR], UA, FA, hintR);
+  ik(out[SHL], out[HAL], out[ELL], d.UA, d.FA, hintL); ik(out[SHR], out[HAR], out[ELR], d.UA, d.FA, hintR);
   out[FTL].set(q.fl[0], q.fl[1], q.fl[2]); out[FTR].set(q.fr[0], q.fr[1], q.fr[2]);
-  ik(out[HPL], out[FTL], out[KNL], TH, SN, q.prone ? KNP : KNF); ik(out[HPR], out[FTR], out[KNR], TH, SN, q.prone ? KNP : KNF);
+  ik(out[HPL], out[FTL], out[KNL], d.TH, d.SN, q.prone ? KNP : KNF); ik(out[HPR], out[FTR], out[KNR], d.TH, d.SN, q.prone ? KNP : KNF);
 }
 
 /* ---------- ragdoll ---------- */
 const R = [0.115, 0.1, 0.1, 0.11, 0.11, 0.05, 0.05, 0.045, 0.045, 0.06, 0.06, 0.07, 0.07];
 const IM = [1, 0.55, 0.55, 0.45, 0.45, 1.4, 1.4, 1.8, 1.8, 1, 1, 1.4, 1.4];          // inverse mass: a heavy trunk, light hands
 const dist = (a: number, b: number, c: number, d: number, e: number, f: number) => Math.hypot(a - d, b - e, c - f);
-const DG = dist(0.19, SPINE, 0, -0.1, 0, 0), HS = dist(0, 0.215, 0.02, 0.19, 0, 0);
 // [a, b, min, max]: equal = a bone; a range = a joint limit
-const LINKS: [number, number, number, number][] = [
-  [SHL, SHR, 0.38, 0.38], [HPL, HPR, 0.2, 0.2], [SHL, HPL, 0.488, 0.488], [SHR, HPR, 0.488, 0.488], [SHL, HPR, DG, DG], [SHR, HPL, DG, DG],
-  [HEAD, SHL, HS, HS], [HEAD, SHR, HS, HS], [HEAD, HPL, 0.6, 0.74], [HEAD, HPR, 0.6, 0.74],
-  [SHL, ELL, UA, UA], [ELL, HAL, FA, FA], [SHR, ELR, UA, UA], [ELR, HAR, FA, FA], [HPL, KNL, TH, TH], [KNL, FTL, SN, SN], [HPR, KNR, TH, TH], [KNR, FTR, SN, SN],
-  [SHL, HAL, 0.17, 1], [SHR, HAR, 0.17, 1], [HPL, FTL, 0.33, 2], [HPR, FTR, 0.33, 2], [KNL, KNR, 0.13, 0.85], [FTL, FTR, 0.12, 1.3],
-  [SHL, KNL, 0.42, 2], [SHR, KNR, 0.42, 2], [SHL, KNR, 0.42, 2], [SHR, KNL, 0.42, 2], [HEAD, HAL, 0.15, 2], [HEAD, HAR, 0.15, 2], [HPL, HAL, 0.13, 2], [HPR, HAR, 0.13, 2], [ELL, ELR, 0.24, 2],
-];
+type Link = [number, number, number, number];
+function links(d: Dims): Link[] {
+  const { UA, FA, TH, SN, SPINE, SH, HP } = d, SB = Math.hypot(SPINE, SH - HP), DG = Math.hypot(SPINE, SH + HP), HS = dist(0, d.HEAD, 0.02, SH, 0, 0), AR = UA + FA, NK = d.HEAD + SPINE;
+  return [
+    [SHL, SHR, SH * 2, SH * 2], [HPL, HPR, HP * 2, HP * 2], [SHL, HPL, SB, SB], [SHR, HPR, SB, SB], [SHL, HPR, DG, DG], [SHR, HPL, DG, DG],
+    [HEAD, SHL, HS, HS], [HEAD, SHR, HS, HS], [HEAD, HPL, NK * 0.863, NK * 1.065], [HEAD, HPR, NK * 0.863, NK * 1.065],
+    [SHL, ELL, UA, UA], [ELL, HAL, FA, FA], [SHR, ELR, UA, UA], [ELR, HAR, FA, FA], [HPL, KNL, TH, TH], [KNL, FTL, SN, SN], [HPR, KNR, TH, TH], [KNR, FTR, SN, SN],
+    [SHL, HAL, AR * 0.3, 1], [SHR, HAR, AR * 0.3, 1], [HPL, FTL, 0.33, 2], [HPR, FTR, 0.33, 2], [KNL, KNR, 0.13, 0.85], [FTL, FTR, 0.12, 1.3],
+    [SHL, KNL, 0.42, 2], [SHR, KNR, 0.42, 2], [SHL, KNR, 0.42, 2], [SHR, KNL, 0.42, 2], [HEAD, HAL, 0.15, 2], [HEAD, HAR, 0.15, 2], [HPL, HAL, 0.13, 2], [HPR, HAR, 0.13, 2], [ELL, ELR, 0.24, 2],
+  ];
+}
+const L_PLAIN = links(PLAIN), L_MODEL = links(DIM);
 export class Ragdoll {
   prev: V3[]; still = 0; asleep = false; time = 0; private acc = 0; private near: Box[] = [];
-  constructor(public p: V3[], vel: V3) { this.prev = p.map(x => x.clone().addScaledVector(vel, -1 / 120)); }
+  constructor(public p: V3[], vel: V3, private links: Link[] = L_PLAIN) { this.prev = p.map(x => x.clone().addScaledVector(vel, -1 / 120)); }
   /** Push a point, in metres per second. */
   kick(i: number, v: V3, k = 1) { this.prev[i].addScaledVector(v, -k / 120); this.asleep = false; this.still = 0; }
   update(dt: number, w: World) {
@@ -196,7 +205,7 @@ export class Ragdoll {
       a.x += vx; a.y += vy + (wet ? 1.5 : -9.81) * h * h; a.z += vz;
     }
     for (let k = 0; k < 10; k++) {
-      for (const [i, j, lo, hi] of LINKS) {
+      for (const [i, j, lo, hi] of this.links) {
         const a = p[i], b = p[j], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, t = L < lo ? lo : L > hi ? hi : L; if (t === L) continue;
         const f = (L - t) / L / (IM[i] + IM[j]), fa = f * IM[i], fb = f * IM[j];
         a.x += dx * fa; a.y += dy * fa; a.z += dz * fa; b.x -= dx * fb; b.y -= dy * fb; b.z -= dz * fb;
@@ -255,7 +264,13 @@ export class Human {
   group = new THREE.Group(); pos = v3(); yaw = 0; phase = 0; t = 0; seed = Math.random() * 6; rag: Ragdoll | null = null;
   item: THREE.Mesh | null = null; itemKind: Item | null = null; hat: THREE.Mesh | null = null; lookAt: number | null = null; ease = 11; private lookYaw = 0; private nod = 0; private fresh = true;
   private m: Record<string, THREE.Mesh> = {}; flinch = 0; private flinchDir = v3();
+  body: Body | null = null; private dims: Dims = PLAIN;
   constructor(public look: Look, scene: THREE.Scene, item?: Item) {
+    if (look.model) {
+      const b = this.body = new Body(look); this.dims = DIM; this.group.add(b.mesh);
+      const g = b.hat ?? (look.hat ? buildHat(look)?.geometry() : null); if (g) { const x = this.m.hat = this.hat = new THREE.Mesh(g, matStdDouble); x.matrixAutoUpdate = false; x.castShadow = x.receiveShadow = true; x.frustumCulled = false; this.group.add(x); }
+      if (item) this.hold(item); scene.add(this.group); return;
+    }
     const b = buildBody(look), mk = (n: string, p: Parts, dbl = false) => { if (p.empty) return; const x = new THREE.Mesh(p.geometry(), dbl ? matStdDouble : matStd); x.matrixAutoUpdate = false; x.castShadow = true; x.receiveShadow = true; x.frustumCulled = false; this.m[n] = x; this.group.add(x); };
     mk("chest", b.chest); mk("pelvis", b.pelvis); mk("head", b.head); mk("skirt", b.skirt, true);
     mk("ual", b.ual); mk("uar", b.ua); mk("fal", b.fa); mk("far", b.fa); mk("thl", b.th); mk("thr", b.th); mk("snl", b.sn); mk("snr", b.sn);
@@ -271,7 +286,7 @@ export class Human {
 
   animate(dt: number, name: Pose, speed: number) {
     this.t += dt; this.phase += dt * (name === "run" || name === "hurtarm" ? 2.6 + speed * 1.5 : name === "crawl" ? 5 : 1.2 + speed * 3.6);
-    const q = pose(name, this.t, this.phase, this.seed); solve(q, this.tgt);
+    const q = pose(name, this.t, this.phase, this.seed); solve(q, this.tgt, this.dims);
     const k = this.fresh ? 1 : 1 - Math.exp(-this.ease * dt); this.fresh = false; const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     this.lookYaw += ((this.lookAt ?? q.look) - this.lookYaw) * (1 - Math.exp(-6 * dt)); this.nod += (q.nod - this.nod) * (1 - Math.exp(-6 * dt)); this.flinch = Math.max(0, this.flinch - dt * 2.4);
     for (let i = 0; i < NP; i++) {
@@ -280,7 +295,7 @@ export class Human {
     }
   }
   hitReact(dir: V3) { this.flinch = 1; this.flinchDir.copy(dir); }
-  goLimp(vel: V3) { if (!this.rag) this.rag = new Ragdoll(this.pts, vel); return this.rag; }
+  goLimp(vel: V3) { if (!this.rag) this.rag = new Ragdoll(this.pts, vel, this.body ? L_MODEL : L_PLAIN); return this.rag; }
   /** From the ragdoll back to animation, wherever the body ended up. */
   recover(floor: number) {
     const p = this.pts; M1.addVectors(p[HPL], p[HPR]).multiplyScalar(0.5); M2.addVectors(p[SHL], p[SHR]).multiplyScalar(0.5);
@@ -299,6 +314,7 @@ export class Human {
     if (this.m.skirt) { const kn = O.addVectors(p[KNL], p[KNR]).multiplyScalar(0.5); this.set("skirt", hm, X.subVectors(hm, kn).clone().normalize().multiplyScalar(2).add(up), pf.clone()); }
     const hu = this.hd.subVectors(p[HEAD], sm).normalize(), hf = fw.clone(); if (!this.rag) { hf.applyAxisAngle(hu, this.lookYaw); X.crossVectors(hu, hf).normalize(); hu.applyAxisAngle(X, this.nod); }
     this.set("head", p[HEAD], hu, hf); if (this.hat) this.set("hat", p[HEAD], hu, hf);
+    this.body?.pose(p, M1.addVectors(p[SHL], p[SHR]).multiplyScalar(0.5), hm, up, fw, M3.subVectors(p[HPL], p[HPR]).cross(up), hu, hf, !!this.rag);
     const L = (n: string, a: number, b: number, hint: V3) => this.set(n, p[a], O.subVectors(p[a], p[b]), hint);
     L("ual", SHL, ELL, fw); L("uar", SHR, ELR, fw); L("fal", ELL, HAL, fw); L("far", ELR, HAR, fw); L("thl", HPL, KNL, fw); L("thr", HPR, KNR, fw); L("snl", KNL, FTL, fw); L("snr", KNR, FTR, fw);
     if (this.item) {
