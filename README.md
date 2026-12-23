@@ -38,6 +38,12 @@ Every game page loads `/hub.js`, which adds a **← All games** button (and an *
 2. Add `<script src="/hub.js" data-game="<slug>" defer></script>` before `</body>` / `</head>`. If the game has UI along the bottom edge, add `data-bottom="52"` (pixels) so the back button clears it.
 3. Add `src/games/<slug>/game.json` (`name`, `slug`, `path`, `description`, `status` = `live` or `soon`, `sort_order`, `tags`, `cover`) and a 16:9 `cover.jpg` (about 800x450) next to it. The lobby picks it up automatically.
 
+### Games by other people
+
+`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files or pictures without the maker's OK. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
+
+Pictures for shared links are `public/og/<page>.jpg` (1200x630), used by the `og:` tags in each page.
+
 ## Visitor counts
 
 Counted by two Cloudflare Pages Functions (`functions/api/`) backed by a **D1** database. A visitor is a random id kept in their browser, plus the 2-letter country Cloudflare reports for the request (no IP address is stored). The lobby shows people here now, total visitors and visitors per country. **Here right now** = distinct visitors with a heartbeat in the last 75 s (heartbeats go out every 30 s while the tab is visible). **Unique visitors** = distinct ids.

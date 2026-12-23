@@ -1,9 +1,14 @@
 // The lobby: one card per game. Games are described by src/games/<slug>/game.json (+ cover.jpg next to it).
 // To add a game: add that folder, and put the game itself at /<path>/ (a Vite entry or a folder under public/).
+import found from "./found.json";
+
 interface Game {
   name: string; slug: string; path: string; description: string;
   status?: "live" | "soon"; sort_order?: number; tags?: string[]; cover?: string;
 }
+
+// Games by other people: links only, in src/lobby/found.json. `shared` means `by` posted it but may not be the maker; `maker` names them when known; `off` hides an entry.
+interface Found { name: string; play: string; description: string; by: string; shared?: boolean; maker?: string; off?: boolean; post: string; tags: string[] }
 
 const SITE_NAME = "Livgame Arcade";
 
@@ -28,6 +33,14 @@ document.getElementById("grid")!.innerHTML = games.map(g => {
     <div class="tags">${(g.tags ?? []).map(t => `<span>${esc(t)}</span>`).join("")}</div></div>`;
   return soon ? `<div class="card soon">${inner}</div>` : `<a class="card" href="${esc(g.path)}">${inner}</a>`;
 }).join("");
+
+document.getElementById("found")!.innerHTML = (found as Found[]).filter(f => !f.off).map(f => `
+  <article class="find">
+    <h3><a href="${esc(f.play)}" target="_blank" rel="noopener">${esc(f.name)}</a></h3>
+    ${f.description ? `<p>${esc(f.description)}</p>` : ""}
+    <div class="tags">${f.tags.map(t => `<span>${esc(t)}</span>`).join("")}</div>
+    <p class="by">${f.maker ? `By ${esc(f.maker)}, shared by` : f.shared ? "Shared by" : "By"} <a href="${esc(f.post)}" target="_blank" rel="noopener">@${esc(f.by)}</a><span class="host">${esc(new URL(f.play).hostname.replace(/^www\./, ""))} ↗</span></p>
+  </article>`).join("");
 
 // Live counters: people here now, total visitors, and where they come from (country, from Cloudflare).
 // Until the visitor database is connected the numbers show as "–".
