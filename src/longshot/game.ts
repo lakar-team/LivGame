@@ -3,11 +3,13 @@ import { World, Particles, v3, clamp, rand, segBox, type V3, type Box } from "./
 import { Npc, type NpcDef } from "./npc";
 import type { Zone } from "./human";
 import { sound } from "./audio";
+import { modelMesh, type Pack } from "./models";
 
 export interface Level {
   id: string; name: string; place: string; hook: string; story: string; intel: string[]; challenge: string; challengeHint?: string;
   perch: [number, number, number]; look: [number, number, number]; arc: [number, number]; loud?: boolean; wind: number; windGust?: number; zero: number; raiseTime?: number; shock?: number; sight?: number; guardAim?: number; ambience: "wind" | "city" | "sea" | "party"; mags: number;
   targetsLine?: string; build(g: Game): void; update?(g: Game, dt: number): void; won3(g: Game): boolean; tips?: string[]; parapet: number;
+  models: Pack[];      // Blender models this level needs; they are downloaded before it starts
 }
 export interface Stats { shots: number; hits: number; heads: number; longest: number; kills: number; wounded: number; time: number; alarm: boolean; taken: number; envKills: number; falls: number; heardShots: number; best: number }
 export const V0 = 620, G = 9.81, DRIFT = 0.5;                       // muzzle speed (m/s), gravity, sideways m/s² per m/s of wind
@@ -25,22 +27,15 @@ export class Game {
   hero: { b: Bullet; n: Npc | null; stage: "fly" | "after"; t: number; at: V3; side: V3 } | null = null; masked = false;
   timers: { t: number; f: () => void }[] = []; vars: Record<string, number> = {};
   message: (text: string, kind?: string) => void = () => {}; onEnd: () => void = () => {}; bump: (kind: string) => void = () => {};
-  private rifle = new THREE.Group(); private bulletMesh: THREE.Mesh; private trails: { l: THREE.Line; t: number }[] = []; private see = 0; private flash = 0; flashLight = new THREE.PointLight(0xffc27a, 0, 30);
+  private rifle = new THREE.Group(); private rifleBody: THREE.Group | null = null; private bulletMesh: THREE.Mesh; private trails: { l: THREE.Line; t: number }[] = []; private see = 0; private flash = 0; flashLight = new THREE.PointLight(0xffc27a, 0, 30);
   constructor(public r: THREE.WebGLRenderer, public lowPower: boolean) {
-    this.bulletMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.02, 6, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd08a45, metalness: 0.95, roughness: 0.25, emissive: 0x3a1c08 })); this.bulletMesh.visible = false; this.makeRifle();
+    this.bulletMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.02, 6, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd08a45, metalness: 0.95, roughness: 0.25, emissive: 0x3a1c08 })); this.bulletMesh.visible = false; this.rifle.position.set(0.19, -0.225, -0.36); this.rifle.rotation.y = 0.035; this.cam.add(this.rifle);
   }
-  private makeRifle() {
-    const m = (c: number, r = 0.55, k = 0.05) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: k }), add = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0) => { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.rotation.x = rx; this.rifle.add(o); };
-    const dark = m(0x30363b), stock = m(0x6b7558, 0.8), H = Math.PI / 2, cy = (a: number, b: number, l: number) => new THREE.CylinderGeometry(a, b, l, 20);
-    add(new THREE.BoxGeometry(0.055, 0.075, 0.62), stock, 0, -0.03, -0.18); add(new THREE.BoxGeometry(0.045, 0.045, 0.4), dark, 0, 0.02, -0.12); add(cy(0.014, 0.017, 0.62), dark, 0, 0.025, -0.72, H); add(cy(0.026, 0.026, 0.24), dark, 0, 0.025, -1.1, H);
-    add(cy(0.021, 0.021, 0.3), dark, 0, 0.1, -0.1, H); add(cy(0.036, 0.024, 0.12), dark, 0, 0.1, -0.3, -H); add(cy(0.026, 0.03, 0.08), dark, 0, 0.1, 0.08, H); add(cy(0.012, 0.012, 0.035), dark, 0, 0.132, -0.1); add(new THREE.BoxGeometry(0.03, 0.05, 0.05), dark, 0, 0.06, -0.17); add(new THREE.BoxGeometry(0.03, 0.05, 0.05), dark, 0, 0.06, -0.03); add(new THREE.BoxGeometry(0.04, 0.1, 0.09), dark, 0, -0.1, -0.16);
-    this.rifle.position.set(0.19, -0.225, -0.36); this.rifle.rotation.y = 0.035; this.cam.add(this.rifle);
-  }
-
   load(level: Level) {
     this.w?.dispose(); this.level = level; this.w = new World(this.lowPower); this.npcs = []; this.bullets = []; this.looseList = []; this.trails = []; this.timers = []; this.vars = {}; this.hero = null; this.slow = 1; this.masked = false;
     this.stats = { shots: 0, hits: 0, heads: 0, longest: 0, kills: 0, wounded: 0, time: 0, alarm: false, taken: 0, envKills: 0, falls: 0, heardShots: 0, best: 0 };
     this.alarm = false; this.health = 100; this.hurtFlash = 0; this.time = 0; this.phase = "idle"; this.endT = 0; this.failWhy = ""; this.mag = 5; this.reserve = level.mags * 5; this.bolt = 0; this.zero = level.zero; this.scoped = false; this.zoomI = 1; this.zoomNow = 1; this.breath = 1; this.winded = false; this.duck = 0; this.ducking = false; this.recoil = 0;
+    if (!this.rifleBody) { const f = this.rifleBody = modelMesh("rifle"); f.rotation.y = Math.PI; f.position.set(0, 0, 0.02); f.traverse(o => { o.castShadow = false; }); this.rifle.add(f); }
     level.build(this); const [x, y, z] = level.perch;
     this.w.box(x, y - 2.72, z - 1.25, 8, 2, 0.5, level.parapet, { solid: false }); this.w.box(x, y - 0.74, z - 1.25, 8, 0.09, 0.62, new THREE.Color(level.parapet).multiplyScalar(1.25).getHex(), { solid: false }); this.w.box(x, y - 2.4, z + 0.8, 8, 0.9, 5, level.parapet, { solid: false });
     this.w.finish(); this.fx = new Particles(this.w.scene); this.w.scene.add(this.cam, this.bulletMesh, this.flashLight); this.bulletMesh.visible = false; this.eye.set(x, y, z);
@@ -59,6 +54,8 @@ export class Game {
   scope(on = !this.scoped) { if (this.ducking && on) return; if (this.scoped !== on) sound.click(); this.scoped = on; }
   setZero(d: number) { const z = clamp(this.zero + d, 50, 600); if (z !== this.zero) { this.zero = z; sound.tick(); } }
   setDuck(on: boolean) { this.ducking = on; if (on) this.scoped = false; }
+  /** How far the wind pushes a shot sideways at distance d, in thousandths of the distance (what the reticle dots measure). */
+  driftMil(d: number) { return DRIFT * this.wind * d / (2 * V0 * V0) * 1000; }
   forward(out = v3()) { return this.cam.getWorldDirection(out); }
   reload() { if (this.mag === 5 || this.reserve <= 0 || this.bolt > 0) return; this.bolt = 2.1; sound.reload(); const n = Math.min(5 - this.mag, this.reserve); this.reserve -= n; this.mag += n; }
   private launchDir() { const f = this.forward(), up = v3(0, 1, 0).applyQuaternion(this.cam.quaternion); return f.applyAxisAngle(v3().crossVectors(f, up).normalize(), 0.5 * Math.asin(clamp(G * this.zero / (V0 * V0), -1, 1))).normalize(); }
@@ -133,7 +130,8 @@ export class Game {
   }
   /** A drum that explodes when shot. */
   barrel(x: number, y: number, z: number, carrier?: ReturnType<World["mover"]>) {
-    const m = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0xc22a1c, roughness: 0.5 })), s = new THREE.Mesh(new THREE.CylinderGeometry(0.306, 0.306, 0.16, 16), new THREE.MeshStandardMaterial({ color: 0xf2c230 })); a.castShadow = true; m.add(a, s); m.position.set(x, y + 0.45, z);
+    const m = new THREE.Group(), d = modelMesh("drum"); d.position.y = -0.45; m.add(d);
+    m.position.set(x, y + 0.45, z);
     const p = carrier?.group.position ?? v3(), b = this.w.collider(p.x + x, p.y + y, p.z + z, 0.56, 0.9, 0.56, { kind: "metal" }); if (carrier) { carrier.group.add(m); carrier.boxes.push({ b, ox: x, oy: y + 0.45, oz: z }); } else this.w.scene.add(m);
     b.onHit = () => { if (b.dead) return; b.dead = true; m.visible = false; const at = v3(b.x, b.y, b.z); this.explode(at); for (const o of this.w.boxes) if (!o.dead && o.kind === "metal" && o.onHit && o.hx < 0.3 && Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z) < 4) this.after(rand(0.12, 0.3), () => o.onHit!(at, at)); };
   }
