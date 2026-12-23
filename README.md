@@ -39,9 +39,9 @@ Every game page loads `/hub.js`, which adds a **← All games** button (and an *
 
 ## Visitor counts
 
-Counted by two Cloudflare Pages Functions (`functions/api/`) backed by a **D1** database. A visitor is a random id kept in their browser (no IP address, no personal data). **Here right now** = distinct visitors with a heartbeat in the last 75 s (heartbeats go out every 30 s while the tab is visible). **Unique visitors** = distinct ids.
+Counted by two Cloudflare Pages Functions (`functions/api/`) backed by a **D1** database. A visitor is a random id kept in their browser, plus the 2-letter country Cloudflare reports for the request (no IP address is stored). The lobby shows people here now, total visitors and visitors per country. **Here right now** = distinct visitors with a heartbeat in the last 75 s (heartbeats go out every 30 s while the tab is visible). **Unique visitors** = distinct ids.
 
-One-time setup in the Cloudflare dashboard (until it is done the site works and the counters are simply hidden):
+One-time setup in the Cloudflare dashboard (until it is done the site works and the counters show dashes). If you already ran an older `schema.sql`, also run `ALTER TABLE visitors ADD COLUMN country TEXT;` once; counting keeps working without it, just without countries:
 1. **Storage & Databases → D1 → Create database**, name it `livgame-stats`. Open it, **Console**, paste the contents of `schema.sql`, run it.
 2. **Workers & Pages → livgame → Settings → Bindings → Add → D1 database**: variable name `DB`, pick `livgame-stats` (do this for Production, and Preview if you want preview deploys counted).
 3. Same page, **Variables and secrets**: add a secret named `STATS_KEY` with any long random string.

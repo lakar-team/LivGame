@@ -29,21 +29,33 @@ document.getElementById("grid")!.innerHTML = games.map(g => {
   return soon ? `<div class="card soon">${inner}</div>` : `<a class="card" href="${esc(g.path)}">${inner}</a>`;
 }).join("");
 
-// "N playing now" (only shown when the visitor database is connected)
+// Live counters: people here now, total visitors, and where they come from (country, from Cloudflare).
+// Until the visitor database is connected the numbers show as "–".
+const names = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+const countryName = (c: string) => { if (c === "XX") return "Unknown"; try { return names?.of(c) ?? c; } catch { return c; } };
+
 async function refreshLive() {
   try {
     const r = await fetch("/api/stats", { cache: "no-store" });
-    const d = await r.json() as { live: { total: number; games: Record<string, number> } | null };
-    const now = document.getElementById("now")!;
-    if (!d.live) { now.hidden = true; return; }
-    now.hidden = false;
-    now.innerHTML = d.live.total === 1 ? "<b>1</b> person here right now" : `<b>${d.live.total}</b> people here right now`;
+    const d = await r.json() as {
+      live: { total: number; games: Record<string, number> } | null;
+      visitors?: { total: number; countries: { country: string; n: number }[] };
+    };
+    if (!d.live) return;
+    document.getElementById("n-now")!.textContent = String(d.live.total);
+    if (d.visitors) document.getElementById("n-total")!.textContent = String(d.visitors.total);
+    const where = document.getElementById("where")!;
+    const list = (d.visitors?.countries ?? []).filter(c => c.country !== "XX");
+    const unknown = (d.visitors?.countries ?? []).find(c => c.country === "XX");
+    where.hidden = list.length === 0 && !unknown;
+    where.innerHTML = [...list, ...(unknown ? [unknown] : [])].slice(0, 12)
+      .map(c => `<span>${esc(countryName(c.country))}<b>${c.n}</b></span>`).join("");
     document.querySelectorAll<HTMLElement>("[data-live]").forEach(el => {
       if (el.classList.contains("soon")) return;
       const n = d.live!.games[el.dataset.live!] ?? 0;
       el.hidden = n === 0; el.textContent = `${n} playing`;
     });
-  } catch { /* offline or no backend: just hide the counters */ }
+  } catch { /* offline or no backend: leave the dashes */ }
 }
 refreshLive();
 setInterval(() => { if (!document.hidden) refreshLive(); }, 20000);
