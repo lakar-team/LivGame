@@ -6,16 +6,19 @@ import longshot from "../src/games/longshot/game.json";
 
 export interface Stmt { bind(...v: unknown[]): Stmt; run(): Promise<{ meta: { changes: number } }>; all<T>(): Promise<{ results: T[] }>; first<T>(): Promise<T | null> }
 export interface DB { prepare(q: string): Stmt; batch(s: Stmt[]): Promise<{ meta: { changes: number }; results?: unknown[] }[]> }
-export interface Env { DB?: DB; STATS_KEY?: string }
-export interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
+export interface Env { DB?: DB; STATS_KEY?: string; ASSETS?: { fetch(r: Request): Promise<Response> } }
+export interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void; params?: Record<string, string | string[]>; next?(): Promise<Response> }
 
 /** Games played on this site. A new one must be added here, or its visits are refused. */
 export const HERE = [circus.slug, demon.slug, longshot.slug];
 /** Games on other people's sites: we only see that they were opened from here. */
 export const AWAY = found.map(f => f.id);
 const GAMES = new Set([...HERE, ...AWAY]);
-export const isGame = (g: string) => GAMES.has(g);
-export const isPage = (g: string) => g === "lobby" || GAMES.has(g);
+/** A game someone added through /add/: "u-" and its number. Whether it is live is checked when it is opened. */
+export const isAdded = (g: string) => /^u-\d{1,9}$/.test(g);
+export const isAway = (g: string) => AWAY.includes(g) || isAdded(g);
+export const isGame = (g: string) => GAMES.has(g) || isAdded(g);
+export const isPage = (g: string) => g === "lobby" || isGame(g);
 export const isVid = (v: string) => /^[a-z0-9-]{16,64}$/.test(v);
 export const NAMES: Record<string, string> = Object.fromEntries([...[circus, demon, longshot].map(g => [g.slug, g.name]), ...found.map(f => [f.id, f.name]), ["lobby", "Main page"]]);
 
@@ -41,6 +44,9 @@ export const TABLES = [
   "CREATE INDEX IF NOT EXISTS idx_comments_game ON comments (game, hidden, id)",
   "CREATE INDEX IF NOT EXISTS idx_comments_vid ON comments (vid, at)",
   "CREATE TABLE IF NOT EXISTS reports (id INTEGER NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (id, vid)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS added (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL, story TEXT NOT NULL, maker TEXT NOT NULL, link TEXT NOT NULL, cats TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS pics (id INTEGER PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL)",
 ];
 /** Run something against the database, creating the tables first if it is new. */
 export async function using<T>(db: DB, f: () => Promise<T>): Promise<T> {
@@ -55,7 +61,7 @@ export function isOwner(request: Request, env: Env) {
   let d = a.length ^ b.length; for (let i = 0; i < b.length; i++) d |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i); return d === 0;
 }
 /** Reads a small JSON body sent by one of our own pages; null if it is anything else. */
-export async function read(request: Request): Promise<Record<string, unknown> | null> {
+export async function read(request: Request, max = 2000): Promise<Record<string, unknown> | null> {
   const from = request.headers.get("origin"); if (!from || from !== new URL(request.url).origin) return null;
-  try { const b = JSON.parse((await request.text()).slice(0, 2000)); return b && typeof b === "object" ? b : null; } catch { return null; }
+  try { const b = JSON.parse((await request.text()).slice(0, max)); return b && typeof b === "object" ? b : null; } catch { return null; }
 }

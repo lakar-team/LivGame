@@ -29,6 +29,9 @@ here**, it corrupts `node_modules`. Use the build wrapper instead. See
 | `/circus/` | Livgame (React + three.js) | `circus/index.html` → `src/` |
 | `/demon-hunter/` | Demon Hunter: Void Slayer (single HTML file) | `public/demon-hunter/index.html` |
 | `/longshot/` | Longshot, a sniper game (TypeScript + three.js; models in `public/models/`, see `tools/models/README.md`) | `longshot/index.html` → `src/longshot/` |
+| `/add/` | Add your game | `add/index.html`, `src/pages/add.ts` |
+| `/contact/` | Messages to the owner | `contact/index.html`, `src/pages/contact.ts` |
+| `/terms/` | Terms | `terms/index.html` (change the date at the top when you edit it) |
 | `/stats/` | Private numbers and comment moderation (needs the stats key) | `public/stats/index.html` |
 
 Every game page loads `/hub.js`, which adds a **← All games** button (and an **Esc** prompt to leave) and sends an anonymous heartbeat for the visitor counts.
@@ -40,9 +43,13 @@ Every game page loads `/hub.js`, which adds a **← All games** button (and an *
 
 ### Games by other people
 
-`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files. `id` must never change (ratings hang on it). The picture is `src/lobby/thumbs/<id>.jpg` (640x360), the share picture the game itself publishes, or a shot of its title screen; take it down if the maker asks. Without one the card shows the name. `cats` puts a game under the category buttons (the list is `CATS` in `src/lobby/main.ts`; our own games have it in `game.json`). `likes` is the likes on the maker's post when it was added, a head start until people here have tried it. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
+`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files. `id` must never change (ratings hang on it). The picture is `src/lobby/thumbs/<id>.jpg` (640x360) with a larger one in `src/lobby/art/<id without x->.jpg` (up to 1200x675, used when the game is shown large), the share picture the game itself publishes, or a shot of its title screen; take it down if the maker asks. Without one the card shows the name. `cats` puts a game under the category buttons (the list is `src/lobby/cats.json`; our own games have it in `game.json`). `likes` is the likes on the maker's post when it was added, a head start until people here have tried it. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
 
 Pictures for shared links are `public/og/<page>.jpg` (1200x630), used by the `og:` tags in each page.
+
+### Sharing
+
+Every game has its own address, `/g/<slug>/`, and every category too, `/c/<slug>/`. They show the main page with that game or category first, and carry their own title, text and picture for Threads, WhatsApp and so on. `src/lobby/pages.ts` lists them and `vite.config.ts` builds one page for each. The pictures are `public/og/*.jpg`: after adding or renaming a game or category, run `node tools/share-pictures.cjs` (needs Playwright). The logo is `public/logo.svg` and the icon `public/icon.svg`; run the same tool after changing them. A missing picture gives a build warning and the arcade's own is used.
 
 ## Visitors, plays and ratings
 
@@ -53,7 +60,8 @@ Cloudflare Pages Functions (`functions/api/`, shared code in `server/`) with a *
 - **Order of the cards:** "Popular" mixes recent opens (each visitor once a day, fading by half every 5 days) with the star rating. Games few people have tried get a head start from `likes` and some daily luck. See `popular` in `src/lobby/main.ts`.
 - **Ratings:** 1 to 5 stars, one per browser and game, only after opening the game from this site.
 - **Comments:** same rule, up to 300 letters, no links, five a day per browser. They show straight away. Three reports hide one, and `/stats/` has a Hide button for each.
-- **`/stats/`:** the private numbers, opened with the stats key.
+- **`/stats/`:** the private numbers, opened with the stats key. Games waiting for approval and messages are at the top.
+- **Games people add:** `/add/` reads the name, description and picture from the pasted link (`functions/api/look.ts`). A game stays hidden until you press "Put it live" on `/stats/`. It then shows up within about a minute without a deploy, at `/g/<number>-<name>/`, with its own ratings and share preview. Limits: five a day per browser, 200 waiting in total. Our own list stays in `src/lobby/found.json`.
 
 A game added to the site also has to be added to `HERE` in `server/db.ts`; games in `found.json` are picked up by themselves. Type-check the functions with `npx tsc -p tsconfig.functions.json --noEmit`.
 

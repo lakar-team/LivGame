@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>Add your game | Livgame Arcade</title>
+    <meta name="description" content="Made a browser game? Paste its link and it can be on Livgame Arcade." />
+    <meta property="og:site_name" content="Livgame Arcade" />
+    <meta property="og:title" content="Add your game" />
+    <meta property="og:description" content="Made a browser game? Paste its link and it can be on Livgame Arcade." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://livgame.pages.dev/add/" />
+    <meta property="og:image" content="https://livgame.pages.dev/og/arcade.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#ffd21a" />
+    <link rel="stylesheet" href="/src/lobby/lobby.css" />
+  </head>
+  <body>
+    <header class="band">
+      <div class="top"><a href="/"><img src="/logo.svg" alt="Livgame Arcade"></a><a class="add" href="/">All games</a></div>
+      <div class="hero title"><h1>Add your game</h1></div>
+    </header>
+    <main class="page two">
+      <form id="f" class="form" novalidate>
+        <p class="lead2">Paste the link to a game people can play in their browser. We'll fill in what we can.</p>
+        <label>Link to the game <input name="url" type="url" inputmode="url" required maxlength="500" placeholder="https://" autocomplete="off"></label>
+        <p class="hint" id="found" role="status"></p>
+        <div id="rest" hidden>
+          <label>Name <input name="name" required maxlength="60"></label>
+          <label>Description <small>one or two lines, shown on the card</small> <textarea name="about" required maxlength="160" rows="3"></textarea><small id="left"></small></label>
+          <label>More about it <small>optional, shown on the game's own page</small> <textarea name="story" maxlength="1000" rows="5" placeholder="Controls, story, tips, what's new"></textarea></label>
+          <label>Who made it? <input name="maker" required maxlength="40" placeholder="Name or @handle"></label>
+          <label>Link to the maker's post or profile <small>optional</small> <input name="link" type="url" inputmode="url" maxlength="500" placeholder="https://"></label>
+          <fieldset class="chips"><legend>What kind of game is it? <small>up to 3</small></legend><label><input type="checkbox" name="cats" value="action">Action</label><label><input type="checkbox" name="cats" value="shooter">Shooters</label><label><input type="checkbox" name="cats" value="racing">Racing and flying</label><label><input type="checkbox" name="cats" value="sport">Sport</label><label><input type="checkbox" name="cats" value="build">Build and manage</label><label><input type="checkbox" name="cats" value="explore">Explore</label><label><input type="checkbox" name="cats" value="quick">Quick play</label><label><input type="checkbox" name="cats" value="friends">With friends</label><label><input type="checkbox" name="cats" value="my">Malaysia</label></fieldset>
+          <div class="file"><span>Picture <small>a wide one looks best</small></span><label class="pick"><input id="pic" type="file" accept="image/png,image/jpeg,image/webp"><span>Choose a picture</span></label></div>
+          <label>How can we reach you? <small>optional, only we see it</small> <input name="contact" maxlength="100" placeholder="Email or @handle"></label>
+          <label class="tick"><input name="agree" type="checkbox" required><span>I made this game, or its maker is happy for me to add it. I agree to the <a href="/terms/" target="_blank">terms</a>.</span></label>
+          <button class="go">Send it in</button>
+          <p class="hint" id="say" role="alert"></p>
+        </div>
+      </form>
+      <aside>
+        <div id="look" hidden><h2>How it will look</h2><div id="card"></div></div>
+        <div id="yours" hidden><h2>Games you've added</h2><ul id="mine"></ul></div>
+      </aside>
+    </main>
+    <footer class="bottom">
+      <div class="in">
+        <a href="/"><img src="/logo-light.svg" alt="Livgame Arcade" width="250" height="30"></a>
+        <nav aria-label="About this site"><a href="/add/">Add your game</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a></nav>
+      </div>
+      <p>Games on other sites belong to the people who made them.</p>
+    </footer>
+    <script type="module" src="/src/pages/add.ts"></script>
+    <script src="/hub.js" data-game="lobby" defer></script>
+  </body>
+</html>
