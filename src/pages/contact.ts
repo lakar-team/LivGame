@@ -1,5 +1,7 @@
 // /contact/: a message to the owner. It lands on /stats/.
 const f = document.getElementById("f") as HTMLFormElement, say = document.getElementById("say")!, send = f.querySelector<HTMLButtonElement>(".go")!;
+const about = new URLSearchParams(location.search).get("game");      // from "Is this your game?" on a game's page
+if (about) { f.querySelector<HTMLInputElement>("[value=remove]")!.checked = true; f.querySelector("textarea")!.value = `About the game: ${about.slice(0, 80)}\n\n`; }
 f.addEventListener("submit", async e => {
   e.preventDefault(); const d = new FormData(f), text = String(d.get("text")).trim(); if (text.length < 5) { say.textContent = "Write a few words first."; return; } send.disabled = true;
   const r: { ok?: boolean; error?: string } = await window.LG!.post("/api/contact", { vid: window.LG!.vid, kind: d.get("kind"), text, contact: d.get("contact") }).then(r => r.json()).catch(() => ({ error: "offline" })); send.disabled = false;

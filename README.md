@@ -29,7 +29,7 @@ here**, it corrupts `node_modules`. Use the build wrapper instead. See
 | `/circus/` | Livgame (React + three.js) | `circus/index.html` → `src/` |
 | `/demon-hunter/` | Demon Hunter: Void Slayer (single HTML file) | `public/demon-hunter/index.html` |
 | `/longshot/` | Longshot, a sniper game (TypeScript + three.js; models in `public/models/`, see `tools/models/README.md`) | `longshot/index.html` → `src/longshot/` |
-| `/add/` | Add your game | `add/index.html`, `src/pages/add.ts` |
+| `/add/` | Add a game | `add/index.html`, `src/pages/add.ts` |
 | `/contact/` | Messages to the owner | `contact/index.html`, `src/pages/contact.ts` |
 | `/terms/` | Terms | `terms/index.html` (change the date at the top when you edit it) |
 | `/stats/` | Private numbers and comment moderation (needs the stats key) | `public/stats/index.html` |
@@ -60,8 +60,8 @@ Cloudflare Pages Functions (`functions/api/`, shared code in `server/`) with a *
 - **Order of the cards:** "Popular" mixes recent opens (each visitor once a day, fading by half every 5 days) with the star rating. Games few people have tried get a head start from `likes` and some daily luck. See `popular` in `src/lobby/main.ts`.
 - **Ratings:** 1 to 5 stars, one per browser and game, only after opening the game from this site.
 - **Comments:** same rule, up to 300 letters, no links, five a day per browser. They show straight away. Three reports hide one, and `/stats/` has a Hide button for each.
-- **`/stats/`:** the private numbers, opened with the stats key. Games waiting for approval and messages are at the top.
-- **Games people add:** `/add/` reads the name, description and picture from the pasted link (`functions/api/look.ts`). A game stays hidden until you press "Put it live" on `/stats/`. It then shows up within about a minute without a deploy, at `/g/<number>-<name>/`, with its own ratings and share preview. Limits: five a day per browser, 200 waiting in total. Our own list stays in `src/lobby/found.json`.
+- **`/stats/`:** the private numbers, opened with the stats key. Games waiting for approval and messages are at the top. At the bottom you can remove visitors, such as your own tests, from every number.
+- **Games people add:** people say whether they made the game or found it, and every game on another site has a "Change it or take it down" link on its own page. `/add/` reads the name, description and picture from the pasted link (`functions/api/look.ts`). A game stays hidden until you press "Put it live" on `/stats/`. It then shows up within about a minute without a deploy, at `/g/<number>-<name>/`, with its own ratings and share preview. Limits: five a day per browser, 200 waiting in total. Our own list stays in `src/lobby/found.json`.
 
 A game added to the site also has to be added to `HERE` in `server/db.ts`; games in `found.json` are picked up by themselves. Type-check the functions with `npx tsc -p tsconfig.functions.json --noEmit`.
 

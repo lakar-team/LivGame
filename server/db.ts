@@ -29,7 +29,7 @@ export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOStri
 export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });
 
 /** Recent interest in a game, halving every 5 days. An open adds heatNow() to a running sum; dividing the sum by heatNow() later gives the faded value, so old rows never need updating. */
-export const heatNow = () => 2 ** ((now() - 1798000000) / (5 * 86400));
+export const heatNow = (at = now()) => 2 ** ((at - 1798000000) / (5 * 86400));
 
 /** The tables. schema.sql is the readable copy; change both together. */
 export const TABLES = [
@@ -44,15 +44,19 @@ export const TABLES = [
   "CREATE INDEX IF NOT EXISTS idx_comments_game ON comments (game, hidden, id)",
   "CREATE INDEX IF NOT EXISTS idx_comments_vid ON comments (vid, at)",
   "CREATE TABLE IF NOT EXISTS reports (id INTEGER NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (id, vid)) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS added (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL, story TEXT NOT NULL, maker TEXT NOT NULL, link TEXT NOT NULL, cats TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS added (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL, story TEXT NOT NULL, maker TEXT NOT NULL, link TEXT NOT NULL, cats TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'maker')",
   "CREATE TABLE IF NOT EXISTS pics (id INTEGER PRIMARY KEY, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL)",
 ];
-/** Run something against the database, creating the tables first if it is new. */
+/** Columns added after a table already existed on the live site. They are also in TABLES, for a new database. */
+const COLUMNS = ["ALTER TABLE added ADD COLUMN role TEXT NOT NULL DEFAULT 'maker'"];
+/** Run something against the database, first adding whatever tables or columns it turns out to lack. */
 export async function using<T>(db: DB, f: () => Promise<T>): Promise<T> {
   try { return await f(); } catch (e) {
-    if (!/no such table/i.test(String(e))) throw e;
-    await db.batch(TABLES.map(t => db.prepare(t))); return f();
+    if (/no such table/i.test(String(e))) await db.batch(TABLES.map(t => db.prepare(t)));
+    else if (/no such column|no column named/i.test(String(e))) for (const c of COLUMNS) await db.prepare(c).run().catch(x => { if (!/duplicate column/i.test(String(x))) throw x; });
+    else throw e;
+    return f();
   }
 }
 /** The owner's key, sent as a header. */

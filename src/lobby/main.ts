@@ -87,7 +87,7 @@ function order() {
 
 /* ---------- addresses: / everything, /g/<slug>/ one game first, /c/<slug>/ one category, and ?q= a search ---------- */
 type Cat = typeof cats[number];
-let game: Item | undefined, cat: Cat | undefined, top: Item | undefined;      // top = the game shown large, which the list then leaves out
+let game: Item | undefined, cat: Cat | undefined, top: Item | undefined, slides: Item[] = [];      // top = the game whose page this is, which the list then leaves out
 function readAddress() {
   const [, kind, slug] = location.pathname.split("/"), p = new URLSearchParams(location.search), old = p.get("cat");
   game = kind === "g" ? items.find(g => g.slug === slug && !g.soon) : undefined;
@@ -107,18 +107,43 @@ const text = new Map(items.map(g => [g.id, wordsOf(g)]));
 catsEl.innerHTML = [{ slug: "", name: "All" }, ...cats].map(c => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}</a>`).join("");
 
 function drawHero() {
-  const pick = game ?? (cat ? undefined : sorted(popular).find(g => g.big));
-  hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : pick;
+  hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : sorted(popular).filter(g => g.big).slice(0, 5);
   if (cat) { const n = items.filter(g => g.cats.includes(cat!.id)).length; hero.className = "hero title"; hero.innerHTML = `<h2>${esc(cat.title)}</h2><p class="acts"><span>${many(n, "game")}</span><button type="button" class="ghost" data-share="c/${cat.slug}/">${SHARE}Share this list</button></p>`; }
-  else if (pick) {
-    hero.className = "hero"; hero.innerHTML = `${playLink(pick, "pic", `${picture(pick, true)}<span class="disc" aria-hidden="true"></span>`).replace("<a ", '<a tabindex="-1" aria-hidden="true" ')}
-      <div class="say">${game ? "" : `<p class="lead">Today's pick</p>`}<h2>${esc(pick.name)}</h2><p>${esc(pick.description)}</p>${need(pick) ? `<p class="need">${esc(need(pick))}</p>` : ""}
-      <p class="acts">${playLink(pick, "go", "Play")}<button type="button" class="ghost" data-share="g/${esc(pick.slug)}/">${SHARE}Share</button></p>
-      <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}</p>${talkButton(pick)}</div>${game && pick.story ? `<div class="story"><h3>About this game</h3><p>${esc(pick.story)}</p></div>` : ""}`;
-    drawScore(pick.id);
+  else if (game) { hero.className = "hero"; hero.innerHTML = large(game); drawScore(game.id); }
+  else if (was !== slides.map(g => g.id).join()) {
+    const icon = (d: string) => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    hero.className = "slides"; hero.innerHTML = `<div class="stack">${slides.map((g, i) => `<div class="hero slide" role="group" aria-label="${i + 1} of ${slides.length}">${large(g)}</div>`).join("")}</div>
+      <div class="steps"><button type="button" data-step="-1" aria-label="Previous game">${icon("M12 4l-6 6 6 6")}</button>${slides.map((g, i) => `<button type="button" class="dotb" data-slide="${i}" aria-label="${esc(g.name)}"></button>`).join("")}<button type="button" data-step="1" aria-label="Next game">${icon("M8 4l6 6-6 6")}</button><button type="button" data-hold>${icon("M7 4v12M13 4v12").replace("<svg", '<svg class="on"')}${icon("M7 4l9 6-9 6z").replace("<svg", '<svg class="off"')}</button></div>`;
+    for (const g of slides) drawScore(g.id); slide(0);
   }
   document.title = cat ? `${cat.title} · ${SITE_NAME}` : game ? `${game.name} · ${SITE_NAME}` : SITE_NAME;
 }
+/** One game shown large: on its own page, or as a slide. */
+function large(pick: Item) {
+  return `${playLink(pick, "pic", `${picture(pick, true)}<span class="disc" aria-hidden="true"></span>`).replace("<a ", '<a tabindex="-1" aria-hidden="true" ')}
+      <div class="say">${game ? "" : `<p class="lead">Popular now</p>`}<h2>${esc(pick.name)}</h2><p>${esc(pick.description)}</p>${need(pick) ? `<p class="need">${esc(need(pick))}</p>` : ""}
+      <p class="acts">${playLink(pick, "go", "Play")}<button type="button" class="ghost" data-share="g/${esc(pick.slug)}/">${SHARE}Share</button></p>
+      <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}${game && pick.away ? `<br>Is this your game? <a href="/contact/?game=${encodeURIComponent(pick.slug)}">Change it or take it down</a>` : ""}</p>${talkButton(pick)}</div>${game && pick.story ? `<div class="story"><h3>About this game</h3><p>${esc(pick.story)}</p></div>` : ""}`;
+}
+/* The most popular games take turns. They stop while someone points at them, uses them or has pressed pause, and never start for people who asked for less motion. */
+let at = 0, turn = 0, held = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function slide(to: number) {
+  at = (to + slides.length) % slides.length;
+  hero.querySelectorAll<HTMLElement>(".slide").forEach((s, i) => { s.classList.toggle("on", i === at); s.inert = i !== at; });
+  hero.querySelectorAll("[data-slide]").forEach((b, i) => { if (i === at) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+  hold(held);
+}
+function hold(on: boolean) {
+  held = on; const b = hero.querySelector("[data-hold]"); b?.classList.toggle("held", on); b?.setAttribute("aria-label", on ? "Play the slideshow" : "Pause the slideshow");
+  clearTimeout(turn); if (!on && slides.length > 1) turn = window.setTimeout(function next() { if (document.hidden || hero.matches(":hover, :focus-within")) turn = window.setTimeout(next, 1500); else slide(at + 1); }, 6000);
+}
+hero.addEventListener("click", e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-step],[data-slide],[data-hold]"); if (!b) return;
+  if (b.dataset.hold !== undefined) hold(!held); else { held = true; slide(b.dataset.slide ? +b.dataset.slide : at + +b.dataset.step!); }
+});
+let swipe: Touch | undefined;
+hero.addEventListener("touchstart", e => { swipe = e.touches.length === 1 ? e.touches[0] : undefined; }, { passive: true });
+hero.addEventListener("touchend", e => { const a = swipe, b = e.changedTouches[0]; if (!a || !slides.length) return; const x = b.clientX - a.clientX; if (Math.abs(x) > 45 && Math.abs(x) > 1.5 * Math.abs(b.clientY - a.clientY)) { held = true; slide(at + (x < 0 ? 1 : -1)); } }, { passive: true });
 function filter() {
   const words = plain(qEl.value).split(/\s+/).filter(Boolean); let n = 0;
   for (const g of items) { const ok = g !== top && (!cat || g.cats.includes(cat.id)) && words.every(w => text.get(g.id)!.includes(w)); cards.get(g.id)!.hidden = !ok; if (ok) n++; }

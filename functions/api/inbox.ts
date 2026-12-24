@@ -8,7 +8,7 @@ export const onRequestGet = async ({ request, env }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
   return using(db, async () => {
     const [games, messages] = await Promise.all([
-      db.prepare("SELECT id, url, name, about, story, maker, link, cats, contact, at, state, EXISTS (SELECT 1 FROM pics p WHERE p.id = a.id) AS pic FROM added a ORDER BY state = 'new' DESC, id DESC LIMIT 200").all<Added>(),
+      db.prepare("SELECT id, url, name, about, story, maker, link, cats, contact, role, at, state, EXISTS (SELECT 1 FROM pics p WHERE p.id = a.id) AS pic FROM added a ORDER BY state = 'new' DESC, id DESC LIMIT 200").all<Added>(),
       db.prepare("SELECT id, kind, body, contact, at FROM messages ORDER BY id DESC LIMIT 100").all(),
     ]);
     return json({ games: games.results.map(g => ({ ...g, slug: slugFor(g) })), messages: messages.results });
