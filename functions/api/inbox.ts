@@ -1,30 +1,44 @@
 // The owner's inbox on /stats/: games people added and messages. Needs the header "x-stats-key".
-// GET  /api/inbox: { games, messages }
-// POST /api/inbox { game: ID, state: "live" | "off", name, about, story, maker, link } or { game: ID, remove: true } or { message: ID } (deletes it)
-import { isOwner, json, read, using, type Ctx } from "../../server/db";
-import { STORY, line, lines, slugFor, webAddress, type Added } from "../../server/added";
+// GET  /api/inbox: { games, ours, messages, cats }; "ours" are the games in the code, with the owner's changes
+// POST /api/inbox { game: ID, state: "live" | "off", name, about, story, maker, link, cats, pic } or { game: ID, remove: true } or { message: ID } (deletes it)
+import { isOwner, json, now, read, using, type Ctx } from "../../server/db";
+import cats from "../../src/lobby/cats.json";
+import { EDIT, our, ours, pictureOf, type Edit } from "../../server/ours";
+import { CATS, PIC, STORY, jpeg, line, lines, picture, slugFor, webAddress, type Added } from "../../server/added";
 
 export const onRequestGet = async ({ request, env }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
   return using(db, async () => {
-    const [games, messages] = await Promise.all([
-      db.prepare("SELECT id, url, name, about, story, maker, link, cats, contact, role, at, state, EXISTS (SELECT 1 FROM pics p WHERE p.id = a.id) AS pic FROM added a ORDER BY state = 'new' DESC, id DESC LIMIT 200").all<Added>(),
+    const [games, messages, edits] = await Promise.all([
+      db.prepare("SELECT id, url, name, about, story, maker, link, cats, contact, role, at, state, (SELECT p.at FROM pics p WHERE p.id = a.id) AS pic FROM added a ORDER BY state = 'new' DESC, id DESC LIMIT 200").all<Added & { pic: number | null }>(),
       db.prepare("SELECT id, kind, body, contact, at FROM messages ORDER BY id DESC LIMIT 100").all(),
+      db.prepare(EDIT).all<Edit>(),
     ]);
-    return json({ games: games.results.map(g => ({ ...g, slug: slugFor(g) })), messages: messages.results });
+    return json({ games: games.results.map(g => ({ ...g, slug: slugFor(g), img: g.pic === null ? "" : picture(g.id, g.pic) })), ours: ours.map(g => { const e = edits.results.find(x => x.game === g.id); return { ...g, name: e?.name ?? g.name, about: e?.about ?? g.about, story: e?.story ?? "", maker: e?.maker ?? g.maker, link: e?.link ?? g.link, cats: e?.cats ?? g.cats, state: e?.off ? "off" : "live", edited: !!e, img: e && pictureOf(e), share: `/og/${g.slug}.jpg` }; }), messages: messages.results, cats: cats.filter(c => CATS.includes(c.id)).map(c => ({ id: c.id, name: c.name })) });
   });
 };
 export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
-  const b = await read(request, 8000); if (!b) return json({ error: "bad" }, 400); const id = Number(b.game ?? b.message); if (!Number.isInteger(id)) return json({ error: "bad" }, 400);
+  const b = await read(request, PIC + 8000); if (!b) return json({ error: "bad" }, 400); const id = Number(b.game ?? b.message), own = typeof b.game === "string" ? our(b.game) : undefined; if (!own && !Number.isInteger(id)) return json({ error: "bad" }, 400);
   return using(db, async () => {
     if (b.message !== undefined) await db.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
+    else if (own && b.remove === true) await db.prepare("DELETE FROM edits WHERE game = ?").bind(own.id).run();      // back to how it is in the code
     else if (b.remove === true) await db.batch([db.prepare("DELETE FROM added WHERE id = ?").bind(id), db.prepare("DELETE FROM pics WHERE id = ?").bind(id)]);
     else {
       const name = line(b.name, 60), about = line(b.about, 160), story = lines(b.story, STORY); if (!["live", "off"].includes(String(b.state)) || name.length < 2 || about.length < 2) return json({ error: "bad" }, 400);
       // who made it: the person who sent the game in may have named the wrong one
-      const maker = b.maker === undefined ? null : line(b.maker, 40), link = b.link === undefined ? null : b.link ? webAddress(b.link)?.href : ""; if (maker !== null && maker.length < 2) return json({ error: "maker" }, 400); if (link === undefined) return json({ error: "link" }, 400);
-      await db.prepare("UPDATE added SET state = ?, name = ?, about = ?, story = ?, maker = COALESCE(?, maker), link = COALESCE(?, link) WHERE id = ?").bind(String(b.state), name, about, story, maker, link, id).run();
+      const maker = b.maker === undefined ? null : line(b.maker, 40), link = b.link === undefined ? null : b.link ? webAddress(b.link)?.href : ""; if (maker !== null && maker.length < 2 && !own?.here) return json({ error: "maker" }, 400); if (link === undefined) return json({ error: "link" }, 400);
+      const pic = b.pic ? jpeg(b.pic) : null; if (b.pic && !pic) return json({ error: "picture" }, 400);
+      const kinds = Array.isArray(b.cats) ? CATS.filter(c => (b.cats as unknown[]).includes(c)).join(",") : null;
+      if (own) {      // only what differs from the code is kept
+        const diff = (v: string | null, was: string) => v === null || v === was ? null : v, away = !own.here;
+        await db.prepare("INSERT INTO edits (game, name, about, story, maker, link, cats, off, pic, pic_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT (game) DO UPDATE SET name = ?2, about = ?3, story = ?4, maker = ?5, link = ?6, cats = ?7, off = ?8, pic = COALESCE(?9, pic), pic_at = COALESCE(?10, pic_at)")
+          .bind(own.id, diff(name, own.name), diff(about, own.about), diff(story, ""), away ? diff(maker, own.maker) : null, away ? diff(link, own.link) : null, kinds === null ? null : diff(CATS.concat("here").filter(c => kinds.split(",").includes(c) || (c === "here" && own.here)).join(","), CATS.concat("here").filter(c => own.cats.split(",").includes(c)).join(",")), b.state === "off" ? 1 : 0, pic, pic ? now() : null).run();
+        waitUntil((caches as unknown as { default: Cache }).default.delete(new URL("/api/games", request.url).href)); return json({ ok: true });
+      }
+      const jobs = [db.prepare("UPDATE added SET state = ?, name = ?, about = ?, story = ?, maker = COALESCE(?, maker), link = COALESCE(?, link), cats = COALESCE(?, cats) WHERE id = ?").bind(String(b.state), name, about, story, maker, link, kinds, id)];
+      if (pic) jobs.push(db.prepare("INSERT INTO pics (id, data, at) SELECT id, ?2, ?3 FROM added WHERE id = ?1 ON CONFLICT (id) DO UPDATE SET data = excluded.data, at = excluded.at").bind(id, pic, now()));
+      await db.batch(jobs);
     }
     waitUntil((caches as unknown as { default: Cache }).default.delete(new URL("/api/games", request.url).href)); return json({ ok: true });
   });

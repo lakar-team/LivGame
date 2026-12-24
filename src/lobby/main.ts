@@ -29,8 +29,16 @@ const items: Item[] = [
 ];
 const byId = new Map(items.map(g => [g.id, g]));
 /** Games people added through /add/, from the database once the owner has let them in. */
-interface Extra { id: string; slug: string; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string[]; at: number; pic: string }
+interface Extra { id: string; slug: string; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string[]; at: number; pic: string; edit?: boolean; by?: boolean; off?: boolean }
 const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
+
+/** The owner changed one of our own games on /stats/: show it that way, or leave it out. */
+function change(e: Extra) {
+  const g = byId.get(e.id); if (!g) return; const old = cards.get(e.id)!;
+  if (e.off) { items.splice(items.indexOf(g), 1); byId.delete(e.id); text.delete(e.id); cards.delete(e.id); old.remove(); return; }
+  const { by } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (e.by) g.by = by; if (e.pic) g.img = g.big = e.pic;
+  old.insertAdjacentHTML("afterend", card(g)); cards.set(e.id, old.nextElementSibling as HTMLElement); old.remove(); text.set(e.id, wordsOf(g)); drawScore(e.id);
+}
 
 const picture = (g: Item, big = false) => { const src = big ? g.big ?? g.img : g.img; return src ? `<img src="${src}" alt=""${big ? "" : ' loading="lazy"'} width="640" height="360">` : `<span class="noimg" aria-hidden="true">${esc(g.name)}</span>`; };
 const playLink = (g: Item, cls: string, inner: string) => `<a class="${cls}" href="${esc(g.href)}" data-play="${esc(g.id)}"${g.away ? ' target="_blank" rel="noopener"' : ""}>${inner}</a>`;
@@ -189,8 +197,9 @@ try { scores = JSON.parse(localStorage.getItem("lg_scores") ?? "null"); } catch 
 readAddress(); order(); const later = /^\/g\/\d+-/.test(location.pathname);      // a game someone added: wait for the list below
 if (!later) writeAddress(false); show(); drawAll();
 fetch("/api/games").then(r => r.json()).then((list: Extra[]) => {
-  for (const e of list) { const g = extra(e); if (byId.has(g.id)) continue; items.push(g); byId.set(g.id, g); text.set(g.id, wordsOf(g)); grid.insertAdjacentHTML("beforeend", card(g)); cards.set(g.id, grid.lastElementChild as HTMLElement); drawScore(g.id); }
-  if (later && !cat) readAddress(); if (list.length && (!touched || later)) { order(); show(); } else filter();
+  const seen = [...slides, game].filter(Boolean).map(g => g!.id), again = list.some(e => e.edit && seen.includes(e.id));      // the big picture shows one that changed
+  for (const e of list) { if (e.edit) { change(e); continue; } const g = extra(e); if (byId.has(g.id)) continue; items.push(g); byId.set(g.id, g); text.set(g.id, wordsOf(g)); grid.insertAdjacentHTML("beforeend", card(g)); cards.set(g.id, grid.lastElementChild as HTMLElement); drawScore(g.id); }
+  if (again) { slides = []; if (game) readAddress(); } if (later && !cat) readAddress(); if (list.length && (!touched || later || again)) { order(); show(); } else filter();
 }).catch(() => { /* our own list still works */ });
 catsEl.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 

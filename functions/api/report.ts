@@ -27,7 +27,7 @@ async function report(db: DB, days: number) {
     all<{ id: number; game: string; kind: string; name: string; body: string; at: number; hidden: number; reports: number }>("SELECT id, game, kind, name, body, at, hidden, (SELECT COUNT(*) FROM reports r WHERE r.id = c.id) AS reports FROM comments c ORDER BY id DESC LIMIT 60"),
     all<{ vid: string; at: number; country: string; source: string; device: string; opens: number }>("SELECT vid, first_seen AS at, country, source, device, (SELECT COALESCE(SUM(opens), 0) FROM visits w WHERE w.vid = v.vid) AS opens FROM visitors v ORDER BY first_seen DESC LIMIT 100"),
   ]);
-  const added = await all<{ id: number; name: string }>("SELECT id, name FROM added WHERE state = 'live' ORDER BY id"), names: Record<string, string> = { ...NAMES, ...Object.fromEntries(added.map(a => [`u-${a.id}`, a.name])) };
+  const renamed = await all<{ game: string; name: string }>("SELECT game, name FROM edits WHERE name IS NOT NULL"), added = await all<{ id: number; name: string }>("SELECT id, name FROM added WHERE state = 'live' ORDER BY id"), names: Record<string, string> = { ...NAMES, ...Object.fromEntries(renamed.map(r => [r.game, r.name])), ...Object.fromEntries(added.map(a => [`u-${a.id}`, a.name])) };
   const by = new Map(daily.map(r => [r.day, r.n])), g = new Map(games.map(r => [r.game, r])), tot = new Map(totals.map(r => [r.game, r])), lobby = g.get("lobby");
   return {
     days, live: live?.n ?? 0, visitors: cur?.n ?? 0, before: prev?.n ?? 0, fresh: fresh?.n ?? 0, back: back?.n ?? 0, secs: cur?.secs ?? 0, mainPage: lobby?.players ?? 0,

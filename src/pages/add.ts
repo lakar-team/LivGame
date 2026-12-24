@@ -6,15 +6,8 @@ const chosen = () => [...f.querySelectorAll<HTMLInputElement>("[name=cats]:check
 let pic = "", ownPic = false, last = "", run = 0; const typed = new Set<string>();      // what people typed themselves is never overwritten
 
 /* ---------- the picture: cut to 16:9, at most 1200 wide, always a JPEG of about 100 KB or less so the database lasts ---------- */
-async function shrink(src: Blob): Promise<string> {
-  const b = await createImageBitmap(src); if (b.width < 200 || b.height < 110) throw new Error("small");
-  const k = 16 / 9, w = Math.min(b.width, b.height * k), h = w / k, c = document.createElement("canvas"), x = c.getContext("2d")!; let d = "";
-  for (const [max, q] of [[1200, .8], [1200, .68], [1000, .68], [1000, .55], [800, .55], [640, .5]]) {      // the first that is small enough
-    const W = Math.min(max, Math.round(w)); c.width = W; c.height = Math.round(W / k); x.imageSmoothingQuality = "high"; x.fillStyle = "#17181c"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, (b.width - w) / 2, (b.height - h) / 2, w, h, 0, 0, c.width, c.height);
-    d = c.toDataURL("image/jpeg", q); if (d.length < 135_000) break;
-  }
-  return d;
-}
+declare global { interface Window { shrinkPicture(src: Blob): Promise<string> } }
+const shrink = (src: Blob) => window.shrinkPicture(src);      // public/shrink.js, which /stats/ uses too
 const input = $<HTMLInputElement>("pic"), picSay = $("picsay");
 async function use(file?: File | null) {
   if (!file || rest.hidden) return; try { pic = await shrink(file); ownPic = true; picSay.textContent = ""; } catch { picSay.textContent = "That picture didn't work. Try a JPG or PNG at least 200 pixels wide."; } input.value = ""; draw();
