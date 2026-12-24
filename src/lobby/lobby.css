@@ -10,8 +10,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* the sign */
 .band{background:var(--sign);padding:0 var(--side)}
-.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 24px;padding:18px 0 14px}
-.top h1{margin:0;font-size:22px;line-height:1.2;font-weight:900;font-stretch:125%;letter-spacing:-.01em}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 24px;padding:18px 0 14px}
+.top h1{margin:0;line-height:0}
+.top a{display:block}
+.top img{height:42px;width:auto;max-width:100%}
 .top a{text-decoration:none}
 .now{margin:0;font-size:14px}
 .now b{font-variant-numeric:tabular-nums}

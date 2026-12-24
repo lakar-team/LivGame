@@ -3,7 +3,7 @@
 // The art comes from src/lobby/art/<slug>.jpg, else the card picture. Without either, the name is drawn large.
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 const root = path.join(__dirname, ".."), read = f => JSON.parse(fs.readFileSync(path.join(root, f), "utf8"));
-const SITE = "Livgame Arcade", cats = read("src/lobby/cats.json"), found = read("src/lobby/found.json").filter(f => !f.off);
+const cats = read("src/lobby/cats.json"), found = read("src/lobby/found.json").filter(f => !f.off);
 const data = (f, type) => `data:${type};base64,${fs.readFileSync(f).toString("base64")}`;
 const pic = (...files) => { const f = files.map(x => path.join(root, x)).find(x => fs.existsSync(x)); return f && data(f, "image/jpeg"); };
 const games = [
@@ -17,15 +17,15 @@ ${[["latin", ""], ["vietnamese", "unicode-range:U+0102-0103,U+0110-0111,U+0128-0
 .art{flex:1;min-height:0;display:grid;gap:6px;background:#ffd21a}.art img{width:100%;height:100%;object-fit:cover;display:block;min-height:0}
 .bar{flex:none;height:140px;padding:0 44px;display:flex;align-items:center;gap:30px}
 h1{flex:1;min-width:0;white-space:nowrap;font-weight:900;font-stretch:118%;letter-spacing:-.025em;line-height:1.05}
-.by{font-size:27px;font-weight:700;white-space:nowrap}
+.by{flex:none;height:46px}.logo{height:104px;margin-right:auto}
 .disc{flex:none;width:84px;height:84px;border-radius:50%;background:#17181c;display:grid;place-items:center}.disc::before{content:"";margin-left:8px;border:solid transparent;border-width:19px 0 19px 31px;border-left-color:#ffd21a}
 .big{flex:1;display:flex;align-items:center;padding:0 44px;background:#17181c;color:#ffd21a;font-size:150px;font-weight:900;font-stretch:118%;letter-spacing:-.03em;line-height:.95}
 </style>`;
 const bar = (title, end) => `<div class="bar"><h1>${esc(title)}</h1>${end}</div>`;
 const tiles = (list, max) => { const p = list.filter(g => g.img).slice(0, max), n = p.length >= 6 ? 6 : p.length >= 4 ? 4 : p.length, cols = n === 6 ? 3 : n === 4 ? 2 : n; return `<div class="art" style="grid:repeat(2,minmax(0,1fr))/${n === 3 ? "2fr 1fr" : `repeat(${cols},minmax(0,1fr))`}">${p.slice(0, n).map((g, i) => `<img src="${g.img}"${n < 4 && (i === 0 || n < 3) ? ' style="grid-row:span 2"' : ""}>`).join("")}</div>`; };
-const DISC = `<span class="disc"></span>`, BY = `<span class="by">${SITE}</span>`;
+const DISC = `<span class="disc"></span>`, LOGO = data(path.join(root, "public/logo.svg"), "image/svg+xml"), BY = `<img class="by" src="${LOGO}">`;
 const pages = [
-  ["arcade", tiles(games, 6) + bar(SITE, DISC)],
+  ["arcade", tiles(games, 6) + `<div class="bar"><img class="logo" src="${LOGO}">${DISC}</div>`],
   ...cats.map(c => [`c-${c.slug}`, tiles(games.filter(g => g.cats.includes(c.id)), 6) + bar(c.title, BY)]),
   ...games.map(g => [g.slug, g.img ? `<div class="art"><img src="${g.img}"></div>` + bar(g.name, BY + DISC) : `<div class="big">${esc(g.name)}</div>` + bar("", BY + DISC)]),
 ];
@@ -35,9 +35,11 @@ const pages = [
     const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
     for (let j; (j = todo.shift());) {
       await p.setContent(css + j[1]);
-      await p.evaluate(async () => { await document.fonts.ready; const h = document.querySelector("h1"); for (let s = 68; s > 24; s -= 2) { h.style.fontSize = s + "px"; if (h.scrollWidth <= h.clientWidth) break; } const g = document.querySelector(".big"); for (let s = 150; g && s > 60; s -= 4) { g.style.fontSize = s + "px"; if (g.scrollWidth <= g.clientWidth) break; } await Promise.all([...document.images].map(i => i.decode())); });
+      await p.evaluate(async () => { await document.fonts.ready; const h = document.querySelector("h1"); for (let s = 68; h && s > 24; s -= 2) { h.style.fontSize = s + "px"; if (h.scrollWidth <= h.clientWidth) break; } const g = document.querySelector(".big"); for (let s = 150; g && s > 60; s -= 4) { g.style.fontSize = s + "px"; if (g.scrollWidth <= g.clientWidth) break; } await Promise.all([...document.images].map(i => i.decode())); });
       await p.screenshot({ path: path.join(root, `public/og/${j[0]}.jpg`), type: "jpeg", quality: 84 });
     }
   }));
+  const i = await b.newPage({ viewport: { width: 180, height: 180 } });      // the phone home-screen icon; phones round the corners themselves
+  await i.setContent(`<style>body{margin:0;background:#ffd21a}svg{display:block}</style>${fs.readFileSync(path.join(root, "public/icon.svg"), "utf8")}`); await i.screenshot({ path: path.join(root, "public/icon-180.png") });
   await b.close(); console.log(pages.length, "pictures in public/og");
 })();
