@@ -144,8 +144,15 @@ main{padding:22px var(--side) 40px}
 .card .by{margin:4px 0 0;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .by a,.card .acts,.card .mine{position:relative;z-index:1}
 .card .acts{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:2px}
-.talk{padding:7px 0;border:0;background:none;font-size:14px;font-weight:600;text-align:left;text-decoration:underline;text-decoration-color:#b7bac4;text-underline-offset:4px}
-.talk:hover,.hero .talk{text-decoration-color:currentColor}
+.talk{display:inline-flex;align-items:center;gap:6px;padding:5px 0;border:0;background:none;font-size:14px;font-weight:600;white-space:nowrap}
+.talk[hidden],.chat[hidden]{display:none}
+.talk:hover span:last-child{text-decoration:underline;text-underline-offset:4px}
+.five{font-size:19px;line-height:1;letter-spacing:1px;color:transparent;background:linear-gradient(90deg,var(--star,#d97900) var(--full),var(--blank,#c3c6cf) var(--full));-webkit-background-clip:text;background-clip:text}
+.hero{--star:var(--ink);--blank:#17181c40}
+.nums{display:flex;align-items:center;justify-content:space-between;min-height:30px;font-size:14px;color:var(--dim)}
+.chat{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;min-height:30px;margin-right:-8px;padding:0 10px;border:0;border-radius:8px;background:none;font-size:14px;color:var(--dim)}
+.chat:hover{background:#f1f2f5;color:var(--fg)}
+.hero .nums{justify-content:start;gap:10px;color:inherit}.hero .chat{margin:0;color:inherit}.hero .chat:hover{background:#17181c1a}
 .share{margin-left:auto;display:grid;place-items:center;width:36px;height:36px;margin-right:-8px;border:0;border-radius:8px;background:none;color:var(--dim)}
 .share:hover{background:#f1f2f5;color:var(--fg)}
 .mine{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:14px}
@@ -173,7 +180,8 @@ main{padding:22px var(--side) 40px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
   .card .about{display:none}
   .card h3{font-size:16px;margin-top:8px}
-  .card .by,.card .need,.card .talk{font-size:13px}
+  .card .by,.card .need,.card .talk,.card .nums{font-size:13px}
+  .five{font-size:16px;letter-spacing:0}
   .cover .disc{width:32px;height:32px;right:7px;bottom:7px}
   .cover .disc::before{left:12px;border-width:6px 0 6px 10px}
 }
