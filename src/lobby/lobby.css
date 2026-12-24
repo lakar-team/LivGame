@@ -59,6 +59,7 @@ main{padding:22px var(--side) 40px}
 .cats::-webkit-scrollbar{display:none}
 .cats a{flex:none;padding:8px 12px;border-radius:8px;font-weight:600;font-size:15px;text-decoration:none;color:var(--dim)}
 .cats a:hover{color:var(--fg)}
+.cats a[hidden]{display:none}
 .cats a[aria-current]{background:var(--sign);color:var(--ink)}
 .cats a:focus-visible{outline-offset:-3px}
 .none{margin:28px 0;color:var(--dim)}
