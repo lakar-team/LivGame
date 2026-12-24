@@ -47,9 +47,10 @@ f.addEventListener("submit", async e => {
   e.preventDefault(); if (rest.hidden) { last = ""; look(); return; } say.textContent = "";
   const bad = ([["url", 4], ["name", 2], ["about", 10], ["maker", 2]] as const).find(([n, min]) => field(n).value.trim().length < min);
   if (bad) { const i = field(bad[0]); i.setAttribute("aria-invalid", "true"); i.focus(); say.textContent = bad[0] === "about" ? "Write a short description of the game." : WHY.missing; return; }
+  const role = f.querySelector<HTMLInputElement>("[name=role]:checked")?.value; if (!role) { f.querySelector<HTMLInputElement>("[name=role]")!.focus(); say.textContent = "Please tell us if it's your game or one you found."; return; }
   if (!field("agree").checked) { field("agree").focus(); say.textContent = "Please tick the box about the terms."; return; }
   send.disabled = true; const v = (n: string) => field(n).value.trim();
-  const r: { ok?: boolean; error?: string } = await window.LG!.post("/api/add", { vid: window.LG!.vid, url: v("url"), name: v("name"), about: v("about"), story: v("story"), maker: v("maker"), link: v("link"), cats: chosen(), contact: v("contact"), pic, agree: true }).then(r => r.json()).catch(() => ({ error: "offline" }));
+  const r: { ok?: boolean; error?: string } = await window.LG!.post("/api/add", { vid: window.LG!.vid, url: v("url"), name: v("name"), about: v("about"), story: v("story"), maker: v("maker"), link: v("link"), cats: chosen(), contact: v("contact"), pic, role, agree: true }).then(r => r.json()).catch(() => ({ error: "offline" }));
   send.disabled = false; if (!r.ok) { say.textContent = WHY[r.error ?? ""] ?? "That didn't send. Check your connection and try again."; return; }
   const done = document.createElement("div"), h = document.createElement("h2"), p = document.createElement("p"), again = document.createElement("a"); done.className = "form"; done.tabIndex = -1;
   h.textContent = `Thanks! ${v("name")} is in the queue.`; p.className = "lead2"; p.textContent = "We look at every game before it goes up. Come back to this page in the same browser to see when yours is live."; again.href = "/add/"; again.textContent = "Add another game"; done.append(h, p, again); f.replaceWith(done); $("look").hidden = true; done.focus(); mine();
@@ -62,5 +63,5 @@ async function mine() {
     $("mine").replaceChildren(...d.list.map(g => { const li = document.createElement("li"), b = document.createElement("b"); b.textContent = g.name; li.append(b); if (g.slug) { const a = document.createElement("a"); a.href = `/g/${g.slug}/`; a.textContent = "Live. See its page"; li.append(a); } else li.append(g.state === "new" ? "Waiting to be checked" : "Not listed"); return li; })); $("yours").hidden = false;
   } catch { /* fine */ }
 }
-addEventListener("DOMContentLoaded", mine);
+addEventListener("DOMContentLoaded", () => { mine(); look(); });      // a link may have been pasted before this script was ready
 export {};

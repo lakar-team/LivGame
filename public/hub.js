@@ -25,7 +25,7 @@
   function played() { try { return JSON.parse(localStorage.getItem("lg_played") || "[]"); } catch (e) { return []; } }
   function remember(id) { try { var p = played(); if (p.indexOf(id) < 0) localStorage.setItem("lg_played", JSON.stringify(p.concat(id))); } catch (e) {} }
   function ping(kind, id) {
-    if (navigator.webdriver && location.protocol === "https:") return Promise.resolve();      // automated test browsers are not visitors
+    if (location.protocol === "https:" && (navigator.webdriver || /bot|crawl|spider|headless|preview|lighthouse/i.test(navigator.userAgent))) return Promise.resolve();      // test browsers and search engines are not visitors
     if (kind === "start" && (id || isGame)) remember(id || game);
     var from = "";
     if (kind === "start") { try { from = new URLSearchParams(location.search).get("ref") || document.referrer || ""; } catch (e) {} }

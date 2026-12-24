@@ -12,7 +12,7 @@ export const onRequestGet = async ({ request, env }: Ctx) => {
 async function report(db: DB, days: number) {
   const from = today(days - 1), before = today(days * 2 - 1), start = Math.floor(Date.parse(from + "T00:00:00Z") / 1000), T = now();
   const all = <R>(q: string, ...v: unknown[]) => db.prepare(q).bind(...v).all<R>().then(r => r.results), one = <R>(q: string, ...v: unknown[]) => db.prepare(q).bind(...v).first<R>();
-  const [live, cur, prev, fresh, back, daily, games, totals, countries, sources, devices, comments] = await Promise.all([
+  const [live, cur, prev, fresh, back, daily, games, totals, countries, sources, devices, comments, latest] = await Promise.all([
     one<{ n: number }>("SELECT COUNT(DISTINCT vid) AS n FROM sessions WHERE last_seen > ?", T - LIVE),
     one<{ n: number; secs: number }>("SELECT COUNT(DISTINCT vid) AS n, COALESCE(SUM(secs), 0) AS secs FROM visits WHERE day >= ?", from),
     one<{ n: number }>("SELECT COUNT(DISTINCT vid) AS n FROM visits WHERE day >= ? AND day < ?", before, from),
@@ -25,6 +25,7 @@ async function report(db: DB, days: number) {
     all<{ k: string; n: number }>("SELECT source AS k, COUNT(*) AS n FROM visitors WHERE first_seen >= ? GROUP BY 1 ORDER BY n DESC LIMIT 15", start),
     all<{ k: string; n: number }>("SELECT device AS k, COUNT(*) AS n FROM visitors WHERE first_seen >= ? GROUP BY 1 ORDER BY n DESC", start),
     all<{ id: number; game: string; kind: string; name: string; body: string; at: number; hidden: number; reports: number }>("SELECT id, game, kind, name, body, at, hidden, (SELECT COUNT(*) FROM reports r WHERE r.id = c.id) AS reports FROM comments c ORDER BY id DESC LIMIT 60"),
+    all<{ vid: string; at: number; country: string; source: string; device: string; opens: number }>("SELECT vid, first_seen AS at, country, source, device, (SELECT COALESCE(SUM(opens), 0) FROM visits w WHERE w.vid = v.vid) AS opens FROM visitors v ORDER BY first_seen DESC LIMIT 50"),
   ]);
   const added = await all<{ id: number; name: string }>("SELECT id, name FROM added WHERE state = 'live' ORDER BY id"), names: Record<string, string> = { ...NAMES, ...Object.fromEntries(added.map(a => [`u-${a.id}`, a.name])) };
   const by = new Map(daily.map(r => [r.day, r.n])), g = new Map(games.map(r => [r.game, r])), tot = new Map(totals.map(r => [r.game, r])), lobby = g.get("lobby");
@@ -32,6 +33,6 @@ async function report(db: DB, days: number) {
     days, live: live?.n ?? 0, visitors: cur?.n ?? 0, before: prev?.n ?? 0, fresh: fresh?.n ?? 0, back: back?.n ?? 0, secs: cur?.secs ?? 0, mainPage: lobby?.players ?? 0,
     daily: Array.from({ length: days }, (_, i) => { const day = today(days - 1 - i); return { day, n: by.get(day) ?? 0 }; }),
     games: Object.keys(names).filter(k => k !== "lobby").map(k => ({ id: k, name: names[k], away: isAway(k), players: g.get(k)?.players ?? 0, opens: g.get(k)?.opens ?? 0, secs: g.get(k)?.secs ?? 0, allTime: tot.get(k)?.players ?? 0, stars: tot.get(k)?.stars ?? 0, votes: tot.get(k)?.votes ?? 0 })).sort((a, b) => b.players - a.players || b.allTime - a.allTime),
-    countries, sources, devices, comments: comments.map(c => ({ ...c, game: names[c.game] ?? c.game })),
+    countries, sources, devices, latest, comments: comments.map(c => ({ ...c, game: names[c.game] ?? c.game })),
   };
 }
