@@ -51,7 +51,7 @@ f.addEventListener("input", e => {
 });
 
 /* ---------- sending ---------- */
-const WHY: Record<string, string> = { off: "Adding games only works on the live site, not on this preview.", already: "That game is already here, or waiting to be checked.", enough: "That's 25 games in one day, which is the limit. Please try again tomorrow.", full: "A lot of games are waiting to be checked right now. Please try again in a few days.", address: "The link to the game isn't a web address we can use. It should start with https://", link: "The link to the maker isn't a web address we can use.", picture: "That picture didn't work. Try another one.", missing: "Please fill in the name, the description, and who made it." };
+const WHY: Record<string, string> = { off: "Adding games only works on the live site, not on this preview.", already: "That game is already here, or waiting to be checked.", enough: "That's 30 games in one day, which is the limit. Please try again tomorrow.", full: "A lot of games are waiting to be checked right now. Please try again in a few days.", address: "The link to the game isn't a web address we can use. It should start with https://", link: "The link to the maker isn't a web address we can use.", picture: "That picture didn't work. Try another one.", missing: "Please fill in the name, the description, and who made it." };
 f.addEventListener("submit", async e => {
   e.preventDefault(); if (rest.hidden) { last = ""; look(); return; } say.textContent = "";
   const bad = ([["url", 4], ["name", 2], ["about", 10], ["maker", 2]] as const).find(([n, min]) => field(n).value.trim().length < min);
