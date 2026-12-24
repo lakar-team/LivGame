@@ -4,7 +4,7 @@ import { isVid, json, now, read, using, type Ctx } from "../../server/db";
 import { CATS, STORY, line, lines, same, slugFor, webAddress, type Added } from "../../server/added";
 import found from "../../src/lobby/found.json";
 
-const PER_DAY = 5, WAITING = 200, PIC = 700_000;
+const PER_DAY = 5, WAITING = 200, PIC = 140_000;
 export const onRequestGet = async ({ request, env }: Ctx) => {
   const db = env.DB, vid = request.headers.get("x-vid") ?? ""; if (!db) return json({ error: "off" }, 503); if (!isVid(vid)) return json({ error: "bad" }, 400);
   const r = await using(db, () => db.prepare("SELECT id, name, state FROM added WHERE vid = ? ORDER BY id DESC LIMIT 20").bind(vid).all<Added>());

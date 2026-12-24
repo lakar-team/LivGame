@@ -26,7 +26,7 @@ function meta(html: string) {
 }
 
 export const onRequestPost = async ({ request }: Ctx) => {
-  const b = await read(request); if (!b) return json({ error: "bad" }, 400); const u = webAddress(b.url), host = new URL(request.url).hostname; if (!u) return json({ error: "address" }, 400);
+  const b = await read(request); if (!b) return json({ error: "bad" }, 400); const u = webAddress(b.url), host = new URL(request.url).hostname; if (!u) return json({ error: "address" }, 400); if (u.hostname === host) return json({ error: "here" });
   try {
     const page = await get(u, "text/html,application/xhtml+xml", 600_000, host); if (!page || !/html/.test(page.type)) return json({ error: "unreachable" });
     const html = new TextDecoder().decode(page.body), m = meta(html), title = plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");

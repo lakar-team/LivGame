@@ -105,6 +105,10 @@ main{padding:22px var(--side) 40px}
 .chips label:has(:checked){background:var(--sign)}
 .chips label:has(:focus-visible),.pick:has(:focus-visible){outline:3px solid #2b62ff;outline-offset:2px}
 .file{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.file .pick{flex:none}
+.file>span{flex:1 1 220px}
+#card .cover{width:100%;padding:0;border:0;font:inherit;cursor:pointer}
+.swap{position:absolute;left:10px;bottom:10px;padding:8px 13px;border-radius:9px;background:#fff;color:var(--ink);font-weight:700;font-size:15px}
 .pick{position:relative;padding:9px 15px;border:2px solid var(--ink);border-radius:10px;cursor:pointer}
 .pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .form .tick{display:flex;gap:10px;font-weight:400}
