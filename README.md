@@ -57,11 +57,7 @@ Cloudflare Pages Functions (`functions/api/`, shared code in `server/`) with a *
 
 A game added to the site also has to be added to `HERE` in `server/db.ts`; games in `found.json` are picked up by themselves. Type-check the functions with `npx tsc -p tsconfig.functions.json --noEmit`.
 
-One-time setup in the Cloudflare dashboard:
-1. **Storage & Databases → D1 → Create database**, name it `livgame-stats`. The site makes its own tables.
-2. **Workers & Pages → livgame → Settings → Bindings → Add → D1 database**: variable name `DB`, pick `livgame-stats`. Do it for **Production**; previews then stay without a database, so test clicks are not counted.
-3. Same page, **Variables and secrets**: add a secret named `STATS_KEY` with a long random password.
-4. **Deployments → latest → Retry deployment**, then open `/stats/` and enter the key.
+The database is `livgame-stats`, connected in `wrangler.toml` for the live site only; previews stay without one, so test clicks are not counted. For the stats page, add a secret named `STATS_KEY` (a long password) under **Workers & Pages → livgame → Settings → Variables and secrets** for Production, then retry the latest deployment.
 
 Free allowance: a visitor writes about two rows a minute, so 100,000 rows a day is roughly 800 visitor-hours. The main page's numbers are shared between visitors for 20 s to save reads.
 

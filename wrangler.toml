@@ -1,0 +1,11 @@
+# Cloudflare Pages settings for this site. With this file present, bindings are managed here and not in the dashboard.
+# Secrets (STATS_KEY) stay in the dashboard: Workers & Pages > livgame > Settings > Variables and secrets.
+name = "livgame"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-01-01"
+
+# Only the live site has the database, so test clicks on previews are not counted. The id is not a secret.
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "livgame-stats"
+database_id = "267b1569-eb9d-4a86-a7aa-866f2f222d3a"
