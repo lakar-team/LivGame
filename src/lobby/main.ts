@@ -7,8 +7,8 @@ import { ORIGIN, slugOf } from "./pages";
 
 interface Game { name: string; slug: string; path: string; description: string; status: "live" | "soon"; cover?: string; tags?: string[]; cats?: string[] }
 // Games by other people: links only. `shared` means `by` posted it but may not be the maker; `maker` names them when known; `off` hides an entry.
-interface Found { id: string; name: string; play: string; description: string; by: string; shared?: boolean; maker?: string; off?: boolean; post: string; tags: string[]; cats: string[]; likes: number }
-interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string; at?: number; story?: string }
+interface Found { id: string; name: string; play: string; description: string; by: string; shared?: boolean; maker?: string; off?: boolean; slide?: boolean; post: string; tags: string[]; cats: string[]; likes: number }
+interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string; at?: number; story?: string; slide?: boolean }
 interface Score { players: number; stars: number; votes: number; comments?: number; heat?: number }
 type StarsDone = (r: { stars?: number; votes?: number; error?: string }, give: number) => void;
 declare global { interface Window { LG?: { vid: string; post(url: string, body: unknown): Promise<Response>; opened(id: string): Promise<unknown>; played(): string[]; stars(box: HTMLElement, id: string, name: string, done: StarsDone): void } } }
@@ -24,7 +24,7 @@ const thumbs = import.meta.glob<string>("./thumbs/*.jpg", { eager: true, query: 
 const arts = import.meta.glob<string>("./art/*.jpg", { eager: true, query: "?url", import: "default" });      // up to 1200x675, for the big game and the share pictures
 const items: Item[] = [
   ...Object.entries(manifests).map(([file, g]) => ({ id: g.slug, slug: g.slug, name: g.name, href: g.path, away: false, img: g.cover ? covers[file.replace("game.json", g.cover)] : undefined, big: arts[`./art/${g.slug}.jpg`], description: g.description, tags: g.tags ?? [], by: "Made here", host: "", soon: g.status === "soon", cats: g.cats ?? [], likes: 0, words: "" })),
-  ...(found as Found[]).filter(f => !f.off).map(f => ({ id: f.id, slug: slugOf(f.id), name: f.name, href: f.play, away: true, img: thumbs[`./thumbs/${f.id}.jpg`], big: arts[`./art/${slugOf(f.id)}.jpg`], description: f.description, tags: f.tags, host: new URL(f.play).hostname.replace(/^www\./, ""), soon: false, cats: f.cats, likes: f.likes, words: `${f.by} ${f.maker ?? ""}`,
+  ...(found as Found[]).filter(f => !f.off).map(f => ({ id: f.id, slug: slugOf(f.id), name: f.name, href: f.play, away: true, img: thumbs[`./thumbs/${f.id}.jpg`], big: arts[`./art/${slugOf(f.id)}.jpg`], description: f.description, tags: f.tags, host: new URL(f.play).hostname.replace(/^www\./, ""), soon: false, cats: f.cats, likes: f.likes, slide: f.slide, words: `${f.by} ${f.maker ?? ""}`,
     by: `${f.maker ? `By ${esc(f.maker)}, shared by` : f.shared ? "Shared by" : "By"} <a href="${esc(f.post)}" target="_blank" rel="noopener">@${esc(f.by)}</a>` })),
 ];
 const byId = new Map(items.map(g => [g.id, g]));
@@ -107,7 +107,7 @@ const text = new Map(items.map(g => [g.id, wordsOf(g)]));
 catsEl.innerHTML = [{ slug: "", name: "All" }, ...cats].map(c => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}</a>`).join("");
 
 function drawHero() {
-  hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : sorted(popular).filter(g => g.big).slice(0, 5);
+  hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : sorted(popular).filter(g => g.big && g.slide !== false).slice(0, 5);
   if (cat) { const n = items.filter(g => g.cats.includes(cat!.id)).length; hero.className = "hero title"; hero.innerHTML = `<h2>${esc(cat.title)}</h2><p class="acts"><span>${many(n, "game")}</span><button type="button" class="ghost" data-share="c/${cat.slug}/">${SHARE}Share this list</button></p>`; }
   else if (game) { hero.className = "hero"; hero.innerHTML = large(game); drawScore(game.id); }
   else if (was !== slides.map(g => g.id).join()) {
