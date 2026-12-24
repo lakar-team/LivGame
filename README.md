@@ -59,7 +59,7 @@ A game added to the site also has to be added to `HERE` in `server/db.ts`; games
 
 The database is `livgame-stats`, connected in `wrangler.toml` for the live site only; previews stay without one, so test clicks are not counted. For the stats page, add a secret named `STATS_KEY` (a long password) under **Workers & Pages → livgame → Settings → Variables and secrets** for Production, then retry the latest deployment.
 
-Free allowance: a visitor writes about two rows a minute, so 100,000 rows a day is roughly 800 visitor-hours. The main page's numbers are shared between visitors for 20 s to save reads.
+Free allowance: a visitor on our own pages writes about two rows every 3 minutes, so 100,000 rows a day is roughly 2,400 visitor-hours. Time in games on other sites costs nothing. The main page's numbers are shared between visitors for 20 s to save reads.
 
 ## Deployment
 

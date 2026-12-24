@@ -131,4 +131,4 @@ async function refreshLive() {
   } catch { /* offline or no backend: leave the dashes */ }
 }
 addEventListener("DOMContentLoaded", refreshLive);      // after hub.js, which draws the stars
-setInterval(() => { if (!document.hidden) refreshLive(); }, 60000);
+setInterval(() => { if (!document.hidden) refreshLive(); }, 180000);

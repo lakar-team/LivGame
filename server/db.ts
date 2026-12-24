@@ -19,8 +19,8 @@ export const isPage = (g: string) => g === "lobby" || GAMES.has(g);
 export const isVid = (v: string) => /^[a-z0-9-]{16,64}$/.test(v);
 export const NAMES: Record<string, string> = Object.fromEntries([...[circus, demon, longshot].map(g => [g.slug, g.name]), ...found.map(f => [f.id, f.name]), ["lobby", "Main page"]]);
 
-export const BEAT = 60;                 // a page says "still here" every 60 s
-export const LIVE = BEAT * 2 + 15;      // and counts as "here now" for this long after
+export const BEAT = 180;                // a page says "still here" every 3 minutes (the same number is in public/hub.js)
+export const LIVE = BEAT + 30;      // and counts as "here now" for this long after
 export const now = () => Math.floor(Date.now() / 1000);
 export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
 export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });

@@ -26,7 +26,7 @@
     try { return post("/api/ping", { vid: vid, game: id || game, kind: kind, from: from.slice(0, 200) }).catch(function () {}); } catch (e) { return Promise.resolve(); }
   }
   var started = ping("start");
-  setInterval(function () { if (!document.hidden) ping("beat"); }, 60000);
+  setInterval(function () { if (!document.hidden) ping("beat"); }, 180000);      // the same as BEAT in server/db.ts
   document.addEventListener("visibilitychange", function () { ping(document.hidden ? "beat" : "back"); });
 
   /* ---------- ratings: one per browser and game, kept here too so the stars show what you gave ---------- */
