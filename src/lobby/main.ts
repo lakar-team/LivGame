@@ -36,7 +36,10 @@ const picture = (g: Item, big = false) => { const src = big ? g.big ?? g.img : g
 const playLink = (g: Item, cls: string, inner: string) => `<a class="${cls}" href="${esc(g.href)}" data-play="${esc(g.id)}"${g.away ? ' target="_blank" rel="noopener"' : ""}>${inner}</a>`;
 /** Things worth knowing before opening a game. */
 const need = (g: Item) => g.tags.filter(t => /sign-in|^In |only|Webcam|Demo|Keyboard/.test(t)).join(", ");
-const talkButton = (g: Item) => `<button type="button" class="talk" data-talk="${esc(g.id)}"></button>`;
+/** Stars that are always there, with the players and a small comments button beside them. Both open the box with the rating and comments. */
+const talkButton = (g: Item) => `<button type="button" class="talk" data-talk="${esc(g.id)}" data-of="rating" hidden></button>`;
+const BUBBLE = `<svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3.5 4.5h13v9H9l-3.5 3v-3h-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+const numbers = (g: Item) => `<div class="nums"><span data-players="${esc(g.id)}"></span><button type="button" class="chat" data-talk="${esc(g.id)}" data-of="comments" hidden></button></div>`;
 const SHARE = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 10.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const card = (g: Item) => `
@@ -47,7 +50,7 @@ const card = (g: Item) => `
     ${need(g) ? `<p class="need">${esc(need(g))}</p>` : ""}
     <p class="by">${g.by}</p>
     <div class="mine" hidden></div>
-    ${g.soon ? "" : `<div class="acts">${talkButton(g)}<button type="button" class="share" data-share="g/${esc(g.slug)}/" aria-label="Share ${esc(g.name)}" title="Share">${SHARE}</button></div>`}
+    ${g.soon ? "" : `<div class="acts">${talkButton(g)}<button type="button" class="share" data-share="g/${esc(g.slug)}/" aria-label="Share ${esc(g.name)}" title="Share">${SHARE}</button></div>${numbers(g)}`}
   </article>`;
 const grid = $("grid"), hero = $("hero"), none = $("none"), qEl = $<HTMLInputElement>("q"), sortEl = $<HTMLSelectElement>("sort"), catsEl = $("cats");
 grid.innerHTML = items.map(card).join("");
@@ -57,16 +60,22 @@ const cards = new Map([...grid.querySelectorAll<HTMLElement>(".card")].map(e => 
 let scores: Record<string, Score> | null = null, live = false;
 const scoreOf = (id: string): Score => scores?.[id] ?? { players: 0, stars: 0, votes: 0 };
 const many = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
+const rated = (id: string) => { try { return !!JSON.parse(localStorage.getItem("lg_stars") ?? "{}")[id]; } catch { return false; } };      // in this browser; its stars stay on the card so it can be changed
 function drawScore(id: string) {
-  const s = scoreOf(id), t = [s.votes ? `★ ${(s.stars / s.votes).toFixed(1)}` : "", s.players ? many(s.players, "player") : "", s.comments ? many(s.comments, "comment") : ""].filter(Boolean).join(" · ");
-  for (const b of document.querySelectorAll<HTMLElement>(`[data-talk="${id}"]`)) { b.hidden = !live; b.textContent = t || "Rate or comment"; b.setAttribute("aria-label", `${t || "Rate or comment"}: ${byId.get(id)!.name}`); }
-  // Someone who has opened the game gets its stars right on the card.
+  const s = scoreOf(id), name = byId.get(id)!.name, mean = s.votes ? s.stars / s.votes : 0, n = s.comments ?? 0;
+  for (const b of document.querySelectorAll<HTMLElement>(`[data-talk="${id}"]`)) {
+    b.hidden = !live;
+    if (b.dataset.of === "comments") { b.innerHTML = BUBBLE + (n || ""); b.title = "Comments"; b.setAttribute("aria-label", `${n ? many(n, "comment") : "Write a comment"}: ${name}`); }
+    else { b.innerHTML = `<span class="five" style="--full:${mean * 20}%" aria-hidden="true">★★★★★</span><span>${s.votes ? `${mean.toFixed(1)} (${s.votes.toLocaleString("en")})` : "Rate"}</span>`; b.setAttribute("aria-label", `${s.votes ? `Rated ${mean.toFixed(1)} out of 5 by ${many(s.votes, "player")}` : "No ratings yet, rate it"}: ${name}`); }
+  }
+  for (const e of document.querySelectorAll<HTMLElement>(`[data-players="${id}"]`)) e.textContent = live && s.players ? many(s.players, "player") : "";
+  // Someone who has opened the game gets its stars right on the card, and can change them there later.
   const box = cards.get(id)!.querySelector<HTMLElement>(".mine")!;
-  if (live && box.hidden && window.LG?.played().includes(id)) { box.hidden = false; box.innerHTML = `<span>How was it?</span><div></div>`; mountStars(box.lastElementChild as HTMLElement, id, box.firstElementChild as HTMLElement); }
+  if (live && box.hidden && window.LG?.played().includes(id)) { box.hidden = false; box.innerHTML = `<span>${rated(id) ? "Your rating" : "How was it?"}</span><div></div>`; mountStars(box.lastElementChild as HTMLElement, id, box.firstElementChild as HTMLElement); }
 }
 function mountStars(box: HTMLElement, id: string, say: HTMLElement) {
   window.LG?.stars(box, id, byId.get(id)!.name, (r, give) => {
-    if (r.error) { say.textContent = r.error === "play-first" ? "Play it first, then rate it" : "That didn't save. Try again"; return; }
+    if (r.error) { say.textContent = r.error === "play-first" ? (localStorage.getItem("lg_off") === "1" ? "This browser isn't counted, so it can't rate" : "Play it first, then rate it") : "That didn't save. Try again"; return; }
     scores = { ...scores, [id]: { ...scoreOf(id), stars: r.stars ?? 0, votes: r.votes ?? 0 } }; say.textContent = give ? "Thanks!" : "Rating removed"; drawScore(id);
   });
 }
@@ -123,7 +132,7 @@ function large(pick: Item) {
   return `${playLink(pick, "pic", `${picture(pick, true)}<span class="disc" aria-hidden="true"></span>`).replace("<a ", '<a tabindex="-1" aria-hidden="true" ')}
       <div class="say">${game ? "" : `<p class="lead">Popular now</p>`}<h2>${esc(pick.name)}</h2><p>${esc(pick.description)}</p>${need(pick) ? `<p class="need">${esc(need(pick))}</p>` : ""}
       <p class="acts">${playLink(pick, "go", "Play")}<button type="button" class="ghost" data-share="g/${esc(pick.slug)}/">${SHARE}Share</button></p>
-      <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}${game && pick.away ? `<br>Is this your game? <a href="/contact/?game=${encodeURIComponent(pick.slug)}">Change it or take it down</a>` : ""}</p>${talkButton(pick)}</div>${game && pick.story ? `<div class="story"><h3>About this game</h3><p>${esc(pick.story)}</p></div>` : ""}`;
+      <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}${game && pick.away ? `<br>Is this your game? <a href="/contact/?game=${encodeURIComponent(pick.slug)}">Change it or take it down</a>` : ""}</p>${talkButton(pick)}${numbers(pick)}</div>${game && pick.story ? `<div class="story"><h3>About this game</h3><p>${esc(pick.story)}</p></div>` : ""}`;
 }
 /* The most popular games take turns. They stop while someone points at them, uses them or has pressed pause, and never start for people who asked for less motion. */
 let at = 0, turn = 0, held = matchMedia("(prefers-reduced-motion: reduce)").matches;
