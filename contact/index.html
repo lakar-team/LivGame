@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>Contact | Livgame Arcade</title>
+    <meta name="description" content="Send a message to Livgame Arcade." />
+    <meta property="og:site_name" content="Livgame Arcade" />
+    <meta property="og:title" content="Contact" />
+    <meta property="og:description" content="Send a message to Livgame Arcade." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://livgame.pages.dev/contact/" />
+    <meta property="og:image" content="https://livgame.pages.dev/og/arcade.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#ffd21a" />
+    <link rel="stylesheet" href="/src/lobby/lobby.css" />
+  </head>
+  <body>
+    <header class="band">
+      <div class="top"><a href="/"><img src="/logo.svg" alt="Livgame Arcade"></a><a class="add" href="/">All games</a></div>
+      <div class="hero title"><h1>Contact</h1></div>
+    </header>
+    <main class="page">
+      <form id="f" class="form" novalidate>
+        <fieldset class="chips"><legend>What is it about?</legend><label><input type="radio" name="kind" value="remove">Remove or fix my game</label><label><input type="radio" name="kind" value="problem">Something is broken</label><label><input type="radio" name="kind" value="other" checked>Something else</label></fieldset>
+        <label>Message <textarea name="text" required maxlength="1500" rows="6"></textarea></label>
+        <label>How can we reach you? <small>needed if you want an answer</small> <input name="contact" maxlength="100" placeholder="Email or @handle"></label>
+        <button class="go">Send</button>
+        <p class="hint" id="say" role="alert"></p>
+      </form>
+    </main>
+    <footer class="bottom">
+      <div class="in">
+        <a href="/"><img src="/logo-light.svg" alt="Livgame Arcade" width="250" height="30"></a>
+        <nav aria-label="About this site"><a href="/add/">Add your game</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a></nav>
+      </div>
+      <p>Games on other sites belong to the people who made them.</p>
+    </footer>
+    <script type="module" src="/src/pages/contact.ts"></script>
+    <script src="/hub.js" data-game="lobby" defer></script>
+  </body>
+</html>

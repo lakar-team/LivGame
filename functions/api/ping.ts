@@ -3,7 +3,8 @@
 //   kind "beat"   still here; adds the time since the last message
 //   kind "back"   the tab is visible again; the time away is not counted
 // Keeps a random id from the visitor's browser, the country Cloudflare reports, phone or computer, and the site they came from. Never the IP address.
-import { BEAT, AWAY, heatNow, isPage, isVid, now, read, today, using, type Ctx } from "../../server/db";
+import { BEAT, isAdded, isAway, heatNow, isPage, isVid, now, read, today, using, type Ctx } from "../../server/db";
+import { liveOne } from "../../server/added";
 
 const none = (status = 204) => new Response(null, { status });
 /** "www.threads.com" or a ?ref= tag -> a short name. Our own site and empty values count as direct. */
@@ -18,9 +19,10 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
   const b = await read(request); if (!b) return none(400);
   const vid = String(b.vid ?? ""), game = String(b.game ?? ""), kind = String(b.kind ?? "");
   if (!isVid(vid) || !isPage(game) || !["start", "beat", "back"].includes(kind)) return none(400);
-  const t = now(), start = kind === "start" ? 1 : 0, away = AWAY.includes(game); if (away && !start) return none(400);
+  const t = now(), start = kind === "start" ? 1 : 0, away = isAway(game); if (away && !start) return none(400);
 
   await using(db, async () => {
+    if (isAdded(game) && !await liveOne(db, Number(game.slice(2)))) return;
     const c = String((request as unknown as { cf?: { country?: string } }).cf?.country ?? "").toUpperCase(), country = /^[A-Z0-9]{2}$/.test(c) ? c : "XX";      // XX = unknown
     const gap = "COALESCE((SELECT CASE WHEN ?5 = 1 AND ?4 - last_seen BETWEEN 0 AND " + (BEAT + 30) + " THEN ?4 - last_seen ELSE 0 END FROM sessions WHERE vid = ?3 AND game = ?2), 0)";
     const jobs = [db.prepare(`INSERT INTO visits (day, game, vid, opens, secs) VALUES (?1, ?2, ?3, ?6, ${gap}) ON CONFLICT (day, game, vid) DO UPDATE SET opens = opens + excluded.opens, secs = secs + excluded.secs RETURNING opens`).bind(today(), game, vid, t, kind === "beat" ? 1 : 0, start)];

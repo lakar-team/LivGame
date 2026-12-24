@@ -3,8 +3,8 @@ import react from "@vitejs/plugin-react";
 // @ts-expect-error the project has no Node types
 import { existsSync } from "node:fs";
 import { ORIGIN, shares } from "./src/lobby/pages";
+import { setMeta } from "./server/meta";
 
-const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -28,11 +28,8 @@ export default defineConfig({
       generateBundle(_o, bundle) {
         const main = bundle["index.html"]; if (main?.type !== "asset") this.error("index.html was not built");
         for (const s of shares) {
-          let html = String(main.source); const image = existsSync(`public/${s.image}`) ? s.image : (this.warn(`no public/${s.image}: run tools/share-pictures.cjs`), "og/arcade.jpg");
-          const set = (from: RegExp, to: string) => { if (!from.test(html)) this.error(`index.html has no ${from}`); html = html.replace(from, () => to); };
-          set(/<title>.*?<\/title>/, `<title>${attr(s.title)}</title>`);
-          for (const [k, v] of [["og:title", s.title], ["og:description", s.text], ["og:url", `${ORIGIN}/${s.path}`], ["og:image", `${ORIGIN}/${image}`], ["og:image:alt", s.title]]) set(new RegExp(`<meta property="${k}" content="[^"]*"`), `<meta property="${k}" content="${attr(v)}"`);
-          set(/<meta name="description" content="[^"]*"/, `<meta name="description" content="${attr(s.text)}"`);
+          const image = existsSync(`public/${s.image}`) ? s.image : (this.warn(`no public/${s.image}: run tools/share-pictures.cjs`), "og/arcade.jpg");
+          const html = setMeta(String(main.source), { title: s.title, text: s.text, url: `${ORIGIN}/${s.path}`, image: `${ORIGIN}/${image}` });
           this.emitFile({ type: "asset", fileName: `${s.path}index.html`, source: html });
         }
       },
@@ -50,7 +47,7 @@ export default defineConfig({
   },
   build: {
     // Built pages: the lobby at /, Livgame at /circus/ and Longshot at /longshot/. Other games are plain folders under public/.
-    rollupOptions: { input: { main: "index.html", circus: "circus/index.html", longshot: "longshot/index.html" } },
+    rollupOptions: { input: { main: "index.html", circus: "circus/index.html", longshot: "longshot/index.html", add: "add/index.html", terms: "terms/index.html", contact: "contact/index.html" } },
     // three.js is large; raise the default warning limit.
     chunkSizeWarningLimit: 1600,
   },

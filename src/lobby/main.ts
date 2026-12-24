@@ -8,7 +8,7 @@ import { ORIGIN, slugOf } from "./pages";
 interface Game { name: string; slug: string; path: string; description: string; status: "live" | "soon"; cover?: string; tags?: string[]; cats?: string[] }
 // Games by other people: links only. `shared` means `by` posted it but may not be the maker; `maker` names them when known; `off` hides an entry.
 interface Found { id: string; name: string; play: string; description: string; by: string; shared?: boolean; maker?: string; off?: boolean; post: string; tags: string[]; cats: string[]; likes: number }
-interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string }
+interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string; at?: number }
 interface Score { players: number; stars: number; votes: number; comments?: number; heat?: number }
 type StarsDone = (r: { stars?: number; votes?: number; error?: string }, give: number) => void;
 declare global { interface Window { LG?: { vid: string; post(url: string, body: unknown): Promise<Response>; opened(id: string): Promise<unknown>; played(): string[]; stars(box: HTMLElement, id: string, name: string, done: StarsDone): void } } }
@@ -28,6 +28,9 @@ const items: Item[] = [
     by: `${f.maker ? `By ${esc(f.maker)}, shared by` : f.shared ? "Shared by" : "By"} <a href="${esc(f.post)}" target="_blank" rel="noopener">@${esc(f.by)}</a>` })),
 ];
 const byId = new Map(items.map(g => [g.id, g]));
+/** Games people added through /add/, from the database once the owner has let them in. */
+interface Extra { id: string; slug: string; url: string; name: string; about: string; maker: string; link: string; cats: string[]; at: number; pic: string }
+const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at });
 
 const picture = (g: Item, big = false) => { const src = big ? g.big ?? g.img : g.img; return src ? `<img src="${src}" alt=""${big ? "" : ' loading="lazy"'} width="640" height="360">` : `<span class="noimg" aria-hidden="true">${esc(g.name)}</span>`; };
 const playLink = (g: Item, cls: string, inner: string) => `<a class="${cls}" href="${esc(g.href)}" data-play="${esc(g.id)}"${g.away ? ' target="_blank" rel="noopener"' : ""}>${inner}</a>`;
@@ -76,7 +79,7 @@ const rank = (id: string) => { const s = scoreOf(id); return (s.stars + 3 * 3.5)
 const luck = (id: string) => { let h = Math.floor(Date.now() / 864e5) | 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 2 ** 32; };
 /** Popular = how many people opened it lately (fading over days) + how well it is rated.
     A game few have tried yet also gets a head start from the likes on its maker's post and a little daily luck, so newcomers are seen too. */
-const popular = (g: Item) => { const s = scoreOf(g.id), untried = 20 / (20 + s.players); return Math.log(1 + (s.heat ?? 0)) + 1.2 * (rank(g.id) - 3.5) + untried * (1.5 * Math.log(1 + g.likes) / Math.log(10000) + 0.6 * luck(g.id)); };
+const popular = (g: Item) => { const s = scoreOf(g.id), untried = 20 / (20 + s.players); return Math.log(1 + (s.heat ?? 0)) + 1.2 * (rank(g.id) - 3.5) + untried * (1.5 * Math.log(1 + g.likes) / Math.log(10000) + 0.6 * luck(g.id)) + (g.at ? Math.max(0, 1 - (Date.now() / 1000 - g.at) / (7 * 86400)) : 0); };      // an added game gets a lift that fades over its first week
 const sorted = (key: (g: Item) => number) => { const k = new Map(items.map(g => [g, key(g)])); return [...items].sort((a, b) => k.get(b)! - k.get(a)!); };
 function order() {
   grid.append(...sorted(sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
@@ -99,7 +102,8 @@ function writeAddress(push: boolean) {
 }
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
-const text = new Map(items.map(g => [g.id, plain([g.name, g.description, g.words, ...g.tags, ...g.cats.map(c => cats.find(k => k.id === c)?.name ?? "")].join(" "))]));
+const wordsOf = (g: Item) => plain([g.name, g.description, g.words, ...g.tags, ...g.cats.map(c => cats.find(k => k.id === c)?.name ?? "")].join(" "));
+const text = new Map(items.map(g => [g.id, wordsOf(g)]));
 catsEl.innerHTML = [{ slug: "", name: "All" }, ...cats].map(c => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}</a>`).join("");
 
 function drawHero() {
@@ -148,7 +152,12 @@ addEventListener("popstate", () => { readAddress(); show(); });
 addEventListener("pageshow", e => { if (e.persisted) drawAll(); });      // back from one of our own games
 
 try { scores = JSON.parse(localStorage.getItem("lg_scores") ?? "null"); } catch { /* fine */ }      // last visit's numbers give the right order straight away
-readAddress(); order(); writeAddress(false); show(); drawAll();
+readAddress(); order(); const later = /^\/g\/\d+-/.test(location.pathname);      // a game someone added: wait for the list below
+if (!later) writeAddress(false); show(); drawAll();
+fetch("/api/games").then(r => r.json()).then((list: Extra[]) => {
+  for (const e of list) { const g = extra(e); if (byId.has(g.id)) continue; items.push(g); byId.set(g.id, g); text.set(g.id, wordsOf(g)); grid.insertAdjacentHTML("beforeend", card(g)); cards.set(g.id, grid.lastElementChild as HTMLElement); drawScore(g.id); }
+  if (later && !cat) readAddress(); if (list.length && (!touched || later)) { order(); show(); } else filter();
+}).catch(() => { /* our own list still works */ });
 catsEl.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 
 /* ---------- people here now, all visitors, and their countries. "–" until the database is connected ---------- */
@@ -160,8 +169,8 @@ async function refreshLive() {
     if (!d.live) return;
     $("n-now").textContent = d.live.total.toLocaleString("en");
     if (d.visitors) {
-      $("n-total").textContent = d.visitors.total.toLocaleString("en"); const all = d.visitors.countries, top = [...all.filter(c => c.country !== "XX"), ...all.filter(c => c.country === "XX")].slice(0, 6), rest = d.visitors.total - top.reduce((a, c) => a + c.n, 0);
-      $("where").textContent = top.length ? `from ${top.map(c => `${countryName(c.country)} ${c.n.toLocaleString("en")}`).join(", ")}${rest > 0 ? `, other countries ${rest.toLocaleString("en")}` : ""}` : "";
+      $("n-total").textContent = d.visitors.total.toLocaleString("en"); const all = d.visitors.countries, list = [...all.filter(c => c.country !== "XX"), ...all.filter(c => c.country === "XX")], from = (n: number) => { const top = list.slice(0, n), rest = d.visitors!.total - top.reduce((a, c) => a + c.n, 0); return top.map(c => `${countryName(c.country)} ${c.n.toLocaleString("en")}`).join(", ") + (rest > 0 ? `, other countries ${rest.toLocaleString("en")}` : ""); };
+if (list.length) { $("top3").textContent = `: ${from(3)}`; $("where").textContent = `Visitors so far: ${from(30)}.`; }
     }
     for (const g of items) { if (g.soon || g.away) continue; const el = cards.get(g.id)!.querySelector<HTMLElement>(".badge")!, n = d.live.games[g.id] ?? 0; el.hidden = n === 0; el.textContent = `${n} playing now`; }
     if (!live && d.games) {

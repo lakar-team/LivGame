@@ -25,7 +25,8 @@
     <header class="band">
       <div class="top">
         <h1><a href="/" id="site-name" data-view=""><img src="/logo.svg" alt="Livgame Arcade"></a></h1>
-        <p class="now"><span class="dot"></span><b id="n-now">–</b> here now, <b id="n-total">–</b> visitors <span id="where"></span></p>
+        <p class="now"><span class="dot"></span><b id="n-now">–</b> here now, <b id="n-total">–</b> visitors<span id="top3"></span></p>
+        <a class="add" href="/add/">Add your game</a>
       </div>
       <div id="hero" class="hero"></div>
     </header>
@@ -37,8 +38,14 @@
       <nav class="cats" id="cats" aria-label="Categories"></nav>
       <p class="none" id="none" role="status" hidden></p>
       <div id="grid" class="grid"></div>
-      <p class="foot">Many of these games were made with AI, and most are by other people. Those open in a new tab on the maker's own site.</p>
     </main>
+    <footer class="bottom">
+      <div class="in">
+        <a href="/"><img src="/logo-light.svg" alt="Livgame Arcade" width="250" height="30"></a>
+        <nav aria-label="About this site"><a href="/add/">Add your game</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a></nav>
+      </div>
+      <p>Games on other sites belong to the people who made them. <span id="where"></span></p>
+    </footer>
     <p class="toast" id="toast" role="status"></p>
     <script type="module" src="/src/lobby/main.ts"></script>
     <script src="/hub.js" data-game="lobby" defer></script>

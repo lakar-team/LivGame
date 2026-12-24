@@ -18,7 +18,8 @@
     try { localStorage.setItem("lg_vid", vid); } catch (e) {}
   }
   function post(url, body) {
-    return fetch(url, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    var text = JSON.stringify(body);      // keepalive lets it finish while the page closes, but browsers refuse it for large messages
+    return fetch(url, { method: "POST", keepalive: text.length < 30000, headers: { "content-type": "application/json" }, body: text });
   }
   // Games opened in this browser, so the main page can offer their stars.
   function played() { try { return JSON.parse(localStorage.getItem("lg_played") || "[]"); } catch (e) { return []; } }

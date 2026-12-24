@@ -1,5 +1,5 @@
 // GET /api/report?days=30 with the header "x-stats-key": the numbers behind /stats/. Private: needs the STATS_KEY secret.
-import { AWAY, LIVE, NAMES, isOwner, json, now, today, using, type Ctx, type DB } from "../../server/db";
+import { LIVE, isAway, NAMES, isOwner, json, now, today, using, type Ctx, type DB } from "../../server/db";
 
 export const onRequestGet = async ({ request, env }: Ctx) => {
   if (!env.DB) return json({ error: "no-database" }, 503);
@@ -26,11 +26,12 @@ async function report(db: DB, days: number) {
     all<{ k: string; n: number }>("SELECT device AS k, COUNT(*) AS n FROM visitors WHERE first_seen >= ? GROUP BY 1 ORDER BY n DESC", start),
     all<{ id: number; game: string; kind: string; name: string; body: string; at: number; hidden: number; reports: number }>("SELECT id, game, kind, name, body, at, hidden, (SELECT COUNT(*) FROM reports r WHERE r.id = c.id) AS reports FROM comments c ORDER BY id DESC LIMIT 60"),
   ]);
+  const added = await all<{ id: number; name: string }>("SELECT id, name FROM added WHERE state = 'live' ORDER BY id"), names: Record<string, string> = { ...NAMES, ...Object.fromEntries(added.map(a => [`u-${a.id}`, a.name])) };
   const by = new Map(daily.map(r => [r.day, r.n])), g = new Map(games.map(r => [r.game, r])), tot = new Map(totals.map(r => [r.game, r])), lobby = g.get("lobby");
   return {
     days, live: live?.n ?? 0, visitors: cur?.n ?? 0, before: prev?.n ?? 0, fresh: fresh?.n ?? 0, back: back?.n ?? 0, secs: cur?.secs ?? 0, mainPage: lobby?.players ?? 0,
     daily: Array.from({ length: days }, (_, i) => { const day = today(days - 1 - i); return { day, n: by.get(day) ?? 0 }; }),
-    games: Object.keys(NAMES).filter(k => k !== "lobby").map(k => ({ id: k, name: NAMES[k], away: AWAY.includes(k), players: g.get(k)?.players ?? 0, opens: g.get(k)?.opens ?? 0, secs: g.get(k)?.secs ?? 0, allTime: tot.get(k)?.players ?? 0, stars: tot.get(k)?.stars ?? 0, votes: tot.get(k)?.votes ?? 0 })).sort((a, b) => b.players - a.players || b.allTime - a.allTime),
-    countries, sources, devices, comments: comments.map(c => ({ ...c, game: NAMES[c.game] ?? c.game })),
+    games: Object.keys(names).filter(k => k !== "lobby").map(k => ({ id: k, name: names[k], away: isAway(k), players: g.get(k)?.players ?? 0, opens: g.get(k)?.opens ?? 0, secs: g.get(k)?.secs ?? 0, allTime: tot.get(k)?.players ?? 0, stars: tot.get(k)?.stars ?? 0, votes: tot.get(k)?.votes ?? 0 })).sort((a, b) => b.players - a.players || b.allTime - a.allTime),
+    countries, sources, devices, comments: comments.map(c => ({ ...c, game: names[c.game] ?? c.game })),
   };
 }

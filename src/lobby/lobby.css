@@ -48,7 +48,55 @@ main{padding:22px var(--side) 40px}
 .cats a[aria-current]{background:var(--sign);color:var(--ink)}
 .cats a:focus-visible{outline-offset:-3px}
 .none{margin:28px 0;color:var(--dim)}
-.foot{margin:44px 0 0;color:var(--dim);font-size:14px;max-width:70ch}
+
+/* the footer, and the button to add a game */
+.add{padding:9px 16px;border-radius:10px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;white-space:nowrap}
+.add:hover{background:#000}
+.top a.add{margin-left:0}
+.bottom{background:var(--ink);color:#fff;padding:30px var(--side) 34px;font-size:15px}
+.bottom .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px 40px}
+.bottom img{display:block;height:30px;width:auto}
+.bottom nav{display:flex;flex-wrap:wrap;gap:6px 26px;font-weight:600}
+.bottom nav a{padding:6px 0;text-decoration:none}
+.bottom nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.bottom p{margin:18px 0 0;color:#b9bbc5;font-size:14px;max-width:90ch}
+
+/* pages: add a game, contact, terms */
+.hero h1{margin:0;font-size:clamp(30px,4.3vw,58px);line-height:1;font-weight:900;font-stretch:118%;letter-spacing:-.025em}
+.page{padding-top:32px;padding-bottom:64px;min-height:50vh}
+.two{display:grid;grid-template-columns:minmax(0,560px) minmax(0,320px);gap:40px 80px;align-items:start}
+.page aside{display:grid;gap:32px}
+.page h2{margin:0 0 12px;font-size:20px;font-weight:700}
+.words{max-width:calc(68ch + 2*var(--side))}
+.words h2{margin:32px 0 8px}
+.words p,.words li{margin:0 0 10px}
+.words ul{margin:0;padding-left:20px}
+.form{display:grid;gap:18px;max-width:560px}
+.form #rest{display:grid;gap:18px}
+.form .lead2{margin:0;font-size:18px}
+.form label{display:block;font-weight:600}
+.form small{font-weight:400;font-size:14px;color:var(--dim)}
+.form input:not([type=checkbox],[type=radio],[type=file]),.form textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;font-size:16px;color:inherit;background:#f1f2f5;border:2px solid transparent;border-radius:10px;padding:11px 13px}
+.form textarea{resize:vertical}
+.form [aria-invalid=true]{border-color:#c8201b!important}
+.form .go{justify-self:start;border:0}
+.form .go:disabled{opacity:.5}
+.hint{margin:0;font-size:15px}
+.hint:empty{display:none}
+#found{margin-top:-8px}
+.chips{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips legend{padding:0;margin-bottom:8px;font-weight:600}
+.chips label{position:relative;padding:8px 13px;border-radius:8px;background:#f1f2f5;font-weight:600;font-size:15px;cursor:pointer}
+.chips input{position:absolute;opacity:0}
+.chips label:has(:checked){background:var(--sign)}
+.chips label:has(:focus-visible),.pick:has(:focus-visible){outline:3px solid #2b62ff;outline-offset:2px}
+.file{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.pick{position:relative;padding:9px 15px;border:2px solid var(--ink);border-radius:10px;cursor:pointer}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.form .tick{display:flex;gap:10px;font-weight:400}
+.tick input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink)}
+#mine{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#mine b{display:block}
 
 /* the games */
 .grid{margin-top:20px;display:grid;gap:30px 22px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
@@ -91,6 +139,7 @@ main{padding:22px var(--side) 40px}
 .toast:empty{display:none}
 
 @media (max-width:900px){
+  .two{grid-template-columns:minmax(0,1fr)}
   .top{padding:14px 0 10px}
   .hero{grid-template-columns:minmax(0,1fr);gap:16px;padding-bottom:24px}
   .say p{margin-bottom:12px}
