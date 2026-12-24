@@ -42,14 +42,14 @@ f.addEventListener("input", e => {
 });
 
 /* ---------- sending ---------- */
-const WHY: Record<string, string> = { off: "Adding games only works on the live site, not on this preview.", already: "That game is already here, or waiting to be checked.", enough: "That's a lot of games for one day. Please try again tomorrow.", address: "The link to the game isn't a web address we can use. It should start with https://", link: "The link to the maker isn't a web address we can use.", picture: "That picture didn't work. Try another one.", missing: "Please fill in the name, what you do in it, and who made it." };
+const WHY: Record<string, string> = { off: "Adding games only works on the live site, not on this preview.", already: "That game is already here, or waiting to be checked.", enough: "That's a lot of games for one day. Please try again tomorrow.", address: "The link to the game isn't a web address we can use. It should start with https://", link: "The link to the maker isn't a web address we can use.", picture: "That picture didn't work. Try another one.", missing: "Please fill in the name, the description, and who made it." };
 f.addEventListener("submit", async e => {
   e.preventDefault(); if (rest.hidden) { last = ""; look(); return; } say.textContent = "";
   const bad = ([["url", 4], ["name", 2], ["about", 10], ["maker", 2]] as const).find(([n, min]) => field(n).value.trim().length < min);
-  if (bad) { const i = field(bad[0]); i.setAttribute("aria-invalid", "true"); i.focus(); say.textContent = bad[0] === "about" ? "Say in a few words what you do in the game." : WHY.missing; return; }
+  if (bad) { const i = field(bad[0]); i.setAttribute("aria-invalid", "true"); i.focus(); say.textContent = bad[0] === "about" ? "Write a short description of the game." : WHY.missing; return; }
   if (!field("agree").checked) { field("agree").focus(); say.textContent = "Please tick the box about the terms."; return; }
   send.disabled = true; const v = (n: string) => field(n).value.trim();
-  const r: { ok?: boolean; error?: string } = await window.LG!.post("/api/add", { vid: window.LG!.vid, url: v("url"), name: v("name"), about: v("about"), maker: v("maker"), link: v("link"), cats: chosen(), contact: v("contact"), pic, agree: true }).then(r => r.json()).catch(() => ({ error: "offline" }));
+  const r: { ok?: boolean; error?: string } = await window.LG!.post("/api/add", { vid: window.LG!.vid, url: v("url"), name: v("name"), about: v("about"), story: v("story"), maker: v("maker"), link: v("link"), cats: chosen(), contact: v("contact"), pic, agree: true }).then(r => r.json()).catch(() => ({ error: "offline" }));
   send.disabled = false; if (!r.ok) { say.textContent = WHY[r.error ?? ""] ?? "That didn't send. Check your connection and try again."; return; }
   const done = document.createElement("div"), h = document.createElement("h2"), p = document.createElement("p"), again = document.createElement("a"); done.className = "form"; done.tabIndex = -1;
   h.textContent = `Thanks! ${v("name")} is in the queue.`; p.className = "lead2"; p.textContent = "We look at every game before it goes up. Come back to this page in the same browser to see when yours is live."; again.href = "/add/"; again.textContent = "Add another game"; done.append(h, p, again); f.replaceWith(done); $("look").hidden = true; done.focus(); mine();

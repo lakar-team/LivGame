@@ -31,6 +31,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ghost:hover{background:var(--ink);color:#fff}
 .hero .by{font-size:14px}
 .hero .talk{color:var(--ink)}
+.story{grid-column:1/-1;max-width:72ch}
+.story h3{margin:0 0 6px;font-size:18px}
+.story p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .hero.title{display:block;padding:18px 0 30px}
 .hero.title .acts{margin:0;gap:18px}
 

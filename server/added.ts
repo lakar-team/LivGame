@@ -2,13 +2,16 @@
 import cats from "../src/lobby/cats.json";
 import { type DB } from "./db";
 
-export interface Added { id: number; url: string; name: string; about: string; maker: string; link: string; cats: string; at: number; state: "new" | "live" | "off" }
+export interface Added { id: number; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string; at: number; state: "new" | "live" | "off" }
 export const CATS = cats.map(c => c.id).filter(c => c !== "here");
 /** /g/<number>-<name>/ is the address of an added game. */
 export const slugFor = (g: { id: number; name: string }) => `${g.id}-${g.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "game"}`;
 export const liveOne = (db: DB, id: number) => db.prepare("SELECT id, url, name, about, maker, link, cats, at, state FROM added WHERE id = ? AND state = 'live'").bind(id).first<Added>();
 /** One line of plain text: no control or invisible characters. */
 export const line = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+/** Longer text that keeps its line breaks. */
+export const lines = (v: unknown, n: number) => String(v ?? "").split(/\r?\n/).map(l => line(l, n)).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+export const STORY = 1000;
 /** A public https address, or null. Refuses bare numbers (IP addresses), ports, passwords and names that only work inside a network. */
 export function webAddress(v: unknown): URL | null {
   let s = String(v ?? "").trim(); if (!s || s.length > 500) return null; if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = "https://" + s;

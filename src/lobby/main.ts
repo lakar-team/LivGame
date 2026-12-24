@@ -8,7 +8,7 @@ import { ORIGIN, slugOf } from "./pages";
 interface Game { name: string; slug: string; path: string; description: string; status: "live" | "soon"; cover?: string; tags?: string[]; cats?: string[] }
 // Games by other people: links only. `shared` means `by` posted it but may not be the maker; `maker` names them when known; `off` hides an entry.
 interface Found { id: string; name: string; play: string; description: string; by: string; shared?: boolean; maker?: string; off?: boolean; post: string; tags: string[]; cats: string[]; likes: number }
-interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string; at?: number }
+interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string; at?: number; story?: string }
 interface Score { players: number; stars: number; votes: number; comments?: number; heat?: number }
 type StarsDone = (r: { stars?: number; votes?: number; error?: string }, give: number) => void;
 declare global { interface Window { LG?: { vid: string; post(url: string, body: unknown): Promise<Response>; opened(id: string): Promise<unknown>; played(): string[]; stars(box: HTMLElement, id: string, name: string, done: StarsDone): void } } }
@@ -29,8 +29,8 @@ const items: Item[] = [
 ];
 const byId = new Map(items.map(g => [g.id, g]));
 /** Games people added through /add/, from the database once the owner has let them in. */
-interface Extra { id: string; slug: string; url: string; name: string; about: string; maker: string; link: string; cats: string[]; at: number; pic: string }
-const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at });
+interface Extra { id: string; slug: string; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string[]; at: number; pic: string }
+const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
 
 const picture = (g: Item, big = false) => { const src = big ? g.big ?? g.img : g.img; return src ? `<img src="${src}" alt=""${big ? "" : ' loading="lazy"'} width="640" height="360">` : `<span class="noimg" aria-hidden="true">${esc(g.name)}</span>`; };
 const playLink = (g: Item, cls: string, inner: string) => `<a class="${cls}" href="${esc(g.href)}" data-play="${esc(g.id)}"${g.away ? ' target="_blank" rel="noopener"' : ""}>${inner}</a>`;
@@ -114,7 +114,7 @@ function drawHero() {
     hero.className = "hero"; hero.innerHTML = `${playLink(pick, "pic", `${picture(pick, true)}<span class="disc" aria-hidden="true"></span>`).replace("<a ", '<a tabindex="-1" aria-hidden="true" ')}
       <div class="say">${game ? "" : `<p class="lead">Today's pick</p>`}<h2>${esc(pick.name)}</h2><p>${esc(pick.description)}</p>${need(pick) ? `<p class="need">${esc(need(pick))}</p>` : ""}
       <p class="acts">${playLink(pick, "go", "Play")}<button type="button" class="ghost" data-share="g/${esc(pick.slug)}/">${SHARE}Share</button></p>
-      <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}</p>${talkButton(pick)}</div>`;
+      <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}</p>${talkButton(pick)}</div>${game && pick.story ? `<div class="story"><h3>About this game</h3><p>${esc(pick.story)}</p></div>` : ""}`;
     drawScore(pick.id);
   }
   document.title = cat ? `${cat.title} · ${SITE_NAME}` : game ? `${game.name} · ${SITE_NAME}` : SITE_NAME;
