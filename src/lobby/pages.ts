@@ -17,6 +17,6 @@ export const shares: Share[] = [
   ...games.map(g => ({ path: `g/${slugOf(g.id)}/`, title: `Play ${g.name}`, text: `${g.description} Plays in your browser.`, image: `og/${slugOf(g.id)}.jpg` })),
   ...cats.map(c => {
     const names = games.filter(g => g.cats.includes(c.id)).map(g => g.name), some = names.slice(-3);
-    return { path: `c/${c.slug}/`, title: `${c.title} you can play in your browser`, text: `${some.join(", ")}${names.length > 3 ? " and more" : ""}. Pick one and play.`, image: `og/c-${c.slug}.jpg` };
+    return { path: `c/${c.slug}/`, title: `${c.title} you can play in your browser`, text: some.length ? `${some.join(", ")}${names.length > 3 ? " and more" : ""}. Pick one and play.` : "Free games that play in your browser.", image: `og/c-${c.slug}.jpg` };
   }),
 ];

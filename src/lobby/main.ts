@@ -164,7 +164,8 @@ hero.addEventListener("touchend", e => { const a = swipe, b = e.changedTouches[0
 function filter() {
   const words = plain(qEl.value).split(/\s+/).filter(Boolean); let n = 0;
   for (const g of items) { const ok = g !== top && (!cat || g.cats.includes(cat.id)) && words.every(w => text.get(g.id)!.includes(w)); cards.get(g.id)!.hidden = !ok; if (ok) n++; }
-  for (const a of catsEl.querySelectorAll("a")) { if (a.dataset.view === (cat?.slug ?? "")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  for (const a of catsEl.querySelectorAll("a")) { const c = cats.find(k => k.slug === a.dataset.view); a.hidden = !!c && c !== cat && !items.some(g => g.cats.includes(c.id));      // a category without games waits until it has one
+    if (a.dataset.view === (cat?.slug ?? "")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
   none.hidden = n > 0; none.textContent = n ? "" : "No games match. Try another word or category.";
 }
 const show = () => { drawHero(); filter(); };

@@ -26,7 +26,7 @@ const tiles = (list, max) => { const p = list.filter(g => g.img).slice(0, max), 
 const DISC = `<span class="disc"></span>`, LOGO = data(path.join(root, "public/logo.svg"), "image/svg+xml"), BY = `<img class="by" src="${LOGO}">`;
 const pages = [
   ["arcade", tiles(games, 6) + `<div class="bar"><img class="logo" src="${LOGO}">${DISC}</div>`],
-  ...cats.map(c => [`c-${c.slug}`, tiles(games.filter(g => g.cats.includes(c.id)), 6) + bar(c.title, BY)]),
+  ...cats.map(c => { const list = games.filter(g => g.cats.includes(c.id) && g.img); return [`c-${c.slug}`, (list.length ? tiles(list, 6) : `<div class="big">${esc(c.name)}</div>`) + bar(c.title, BY)]; }),
   ...games.map(g => [g.slug, g.img ? `<div class="art"><img src="${g.img}"></div>` + bar(g.name, BY + DISC) : `<div class="big">${esc(g.name)}</div>` + bar("", BY + DISC)]),
 ];
 (async () => {
