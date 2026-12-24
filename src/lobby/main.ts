@@ -60,7 +60,7 @@ const cards = new Map([...grid.querySelectorAll<HTMLElement>(".card")].map(e => 
 let scores: Record<string, Score> | null = null, live = false;
 const scoreOf = (id: string): Score => scores?.[id] ?? { players: 0, stars: 0, votes: 0 };
 const many = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
-const rated = (id: string) => { try { return !!JSON.parse(localStorage.getItem("lg_stars") ?? "{}")[id]; } catch { return false; } };      // in this browser; they can still change it in the box
+const rated = (id: string) => { try { return !!JSON.parse(localStorage.getItem("lg_stars") ?? "{}")[id]; } catch { return false; } };      // in this browser; its stars stay on the card so it can be changed
 function drawScore(id: string) {
   const s = scoreOf(id), name = byId.get(id)!.name, mean = s.votes ? s.stars / s.votes : 0, n = s.comments ?? 0;
   for (const b of document.querySelectorAll<HTMLElement>(`[data-talk="${id}"]`)) {
@@ -69,9 +69,9 @@ function drawScore(id: string) {
     else { b.innerHTML = `<span class="five" style="--full:${mean * 20}%" aria-hidden="true">★★★★★</span><span>${s.votes ? `${mean.toFixed(1)} (${s.votes.toLocaleString("en")})` : "Rate"}</span>`; b.setAttribute("aria-label", `${s.votes ? `Rated ${mean.toFixed(1)} out of 5 by ${many(s.votes, "player")}` : "No ratings yet, rate it"}: ${name}`); }
   }
   for (const e of document.querySelectorAll<HTMLElement>(`[data-players="${id}"]`)) e.textContent = live && s.players ? many(s.players, "player") : "";
-  // Someone who has opened the game gets its stars right on the card.
+  // Someone who has opened the game gets its stars right on the card, and can change them there later.
   const box = cards.get(id)!.querySelector<HTMLElement>(".mine")!;
-  if (live && box.hidden && window.LG?.played().includes(id) && !rated(id)) { box.hidden = false; box.innerHTML = `<span>How was it?</span><div></div>`; mountStars(box.lastElementChild as HTMLElement, id, box.firstElementChild as HTMLElement); }
+  if (live && box.hidden && window.LG?.played().includes(id)) { box.hidden = false; box.innerHTML = `<span>${rated(id) ? "Your rating" : "How was it?"}</span><div></div>`; mountStars(box.lastElementChild as HTMLElement, id, box.firstElementChild as HTMLElement); }
 }
 function mountStars(box: HTMLElement, id: string, say: HTMLElement) {
   window.LG?.stars(box, id, byId.get(id)!.name, (r, give) => {
