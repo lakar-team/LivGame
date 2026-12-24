@@ -56,6 +56,7 @@ f.addEventListener("submit", async e => {
   e.preventDefault(); if (rest.hidden) { last = ""; look(); return; } say.textContent = "";
   const bad = ([["url", 4], ["name", 2], ["about", 10], ["maker", 2]] as const).find(([n, min]) => field(n).value.trim().length < min);
   if (bad) { const i = field(bad[0]); i.setAttribute("aria-invalid", "true"); i.focus(); say.textContent = bad[0] === "about" ? "Write a short description of the game." : WHY.missing; return; }
+  if (!chosen().length) { f.querySelector<HTMLInputElement>("[name=cats]")!.focus(); say.textContent = "Pick at least one kind of game, so people can find it."; return; }
   const role = f.querySelector<HTMLInputElement>("[name=role]:checked")?.value; if (!role) { f.querySelector<HTMLInputElement>("[name=role]")!.focus(); say.textContent = "Please tell us if it's your game or one you found."; return; }
   if (!field("agree").checked) { field("agree").focus(); say.textContent = "Please tick the box about the terms."; return; }
   send.disabled = true; const v = (n: string) => field(n).value.trim();

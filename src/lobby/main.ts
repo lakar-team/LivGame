@@ -2,7 +2,7 @@
 // (see README "Site layout"), or someone else's in found.json. Order, search, categories, ratings and sharing all happen here.
 import { openTalk } from "./comments";
 import found from "./found.json";
-import cats from "./cats.json";
+import { cats, catsOf, inSeason, type Cat } from "./cats";
 import { ORIGIN, slugOf } from "./pages";
 
 interface Game { name: string; slug: string; path: string; description: string; status: "live" | "soon"; cover?: string; tags?: string[]; cats?: string[] }
@@ -23,14 +23,14 @@ const covers = import.meta.glob<string>("/src/games/*/*.{jpg,jpeg,png,webp}", { 
 const thumbs = import.meta.glob<string>("./thumbs/*.jpg", { eager: true, query: "?url", import: "default" });      // 640x360, for the cards
 const arts = import.meta.glob<string>("./art/*.jpg", { eager: true, query: "?url", import: "default" });      // up to 1200x675, for the big game and the share pictures
 const items: Item[] = [
-  ...Object.entries(manifests).map(([file, g]) => ({ id: g.slug, slug: g.slug, name: g.name, href: g.path, away: false, img: g.cover ? covers[file.replace("game.json", g.cover)] : undefined, big: arts[`./art/${g.slug}.jpg`], description: g.description, tags: g.tags ?? [], by: "Made here", host: "", soon: g.status === "soon", cats: g.cats ?? [], likes: 0, words: "" })),
-  ...(found as Found[]).filter(f => !f.off).map(f => ({ id: f.id, slug: slugOf(f.id), name: f.name, href: f.play, away: true, img: thumbs[`./thumbs/${f.id}.jpg`], big: arts[`./art/${slugOf(f.id)}.jpg`], description: f.description, tags: f.tags, host: new URL(f.play).hostname.replace(/^www\./, ""), soon: false, cats: f.cats, likes: f.likes, slide: f.slide, words: `${f.by} ${f.maker ?? ""}`,
+  ...Object.entries(manifests).map(([file, g]) => ({ id: g.slug, slug: g.slug, name: g.name, href: g.path, away: false, img: g.cover ? covers[file.replace("game.json", g.cover)] : undefined, big: arts[`./art/${g.slug}.jpg`], description: g.description, tags: g.tags ?? [], by: "Made here", host: "", soon: g.status === "soon", cats: catsOf(g.cats ?? [], `${g.name} ${g.description}`), likes: 0, words: "" })),
+  ...(found as Found[]).filter(f => !f.off).map(f => ({ id: f.id, slug: slugOf(f.id), name: f.name, href: f.play, away: true, img: thumbs[`./thumbs/${f.id}.jpg`], big: arts[`./art/${slugOf(f.id)}.jpg`], description: f.description, tags: f.tags, host: new URL(f.play).hostname.replace(/^www\./, ""), soon: false, cats: catsOf(f.cats, `${f.name} ${f.description}`), likes: f.likes, slide: f.slide, words: `${f.by} ${f.maker ?? ""}`,
     by: `${f.maker ? `By ${esc(f.maker)}, shared by` : f.shared ? "Shared by" : "By"} <a href="${esc(f.post)}" target="_blank" rel="noopener">@${esc(f.by)}</a>` })),
 ];
 const byId = new Map(items.map(g => [g.id, g]));
 /** Games people added through /add/, from the database once the owner has let them in. */
 interface Extra { id: string; slug: string; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string[]; at: number; pic: string }
-const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
+const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: catsOf(e.cats, `${e.name} ${e.about} ${e.story}`), likes: 0, words: e.maker, at: e.at, story: e.story });
 
 const picture = (g: Item, big = false) => { const src = big ? g.big ?? g.img : g.img; return src ? `<img src="${src}" alt=""${big ? "" : ' loading="lazy"'} width="640" height="360">` : `<span class="noimg" aria-hidden="true">${esc(g.name)}</span>`; };
 const playLink = (g: Item, cls: string, inner: string) => `<a class="${cls}" href="${esc(g.href)}" data-play="${esc(g.id)}"${g.away ? ' target="_blank" rel="noopener"' : ""}>${inner}</a>`;
@@ -86,7 +86,6 @@ function order() {
 }
 
 /* ---------- addresses: / everything, /g/<slug>/ one game first, /c/<slug>/ one category, and ?q= a search ---------- */
-type Cat = typeof cats[number];
 let game: Item | undefined, cat: Cat | undefined, top: Item | undefined, slides: Item[] = [];      // top = the game whose page this is, which the list then leaves out
 function readAddress() {
   const [, kind, slug] = location.pathname.split("/"), p = new URLSearchParams(location.search), old = p.get("cat");
@@ -104,10 +103,13 @@ function writeAddress(push: boolean) {
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 const wordsOf = (g: Item) => plain([g.name, g.description, g.words, ...g.tags, ...g.cats.map(c => cats.find(k => k.id === c)?.name ?? "")].join(" "));
 const text = new Map(items.map(g => [g.id, wordsOf(g)]));
-catsEl.innerHTML = [{ slug: "", name: "All" }, ...cats].map(c => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}</a>`).join("");
+const season = cats.find(c => inSeason(c));      // the category that stands out right now, such as Christmas
+const STAR = '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M10 1l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L10 15.1l-5.600 3.100 1.200-6.300L1 7.600l6.300-.800z"/></svg>';
+const row = [{ slug: "", name: "All" } as Cat, ...(season ? [season] : []), ...cats.filter(c => !c.season || (c !== season && location.pathname === `/c/${c.slug}/`))];
+catsEl.innerHTML = row.map(c => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}"${c === season ? ' class="season"' : ""}>${c === season ? STAR : ""}${esc(c.name)}</a>`).join("");
 
 function drawHero() {
-  hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : sorted(popular).filter(g => g.big && g.slide !== false).slice(0, 5);
+  hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : pickSlides();
   if (cat) { const n = items.filter(g => g.cats.includes(cat!.id)).length; hero.className = "hero title"; hero.innerHTML = `<h2>${esc(cat.title)}</h2><p class="acts"><span>${many(n, "game")}</span><button type="button" class="ghost" data-share="c/${cat.slug}/">${SHARE}Share this list</button></p>`; }
   else if (game) { hero.className = "hero"; hero.innerHTML = large(game); drawScore(game.id); }
   else if (was !== slides.map(g => g.id).join()) {
@@ -118,10 +120,15 @@ function drawHero() {
   }
   document.title = cat ? `${cat.title} · ${SITE_NAME}` : game ? `${game.name} · ${SITE_NAME}` : SITE_NAME;
 }
+/** The five most popular games. In season, the first is one of the season's games, a different one each day. */
+function pickSlides() {
+  const all = sorted(popular).filter(g => g.big && g.slide !== false), now = season ? all.filter(g => g.cats.includes(season.id)) : [], first = now[Math.floor(Date.now() / 864e5) % now.length];
+  return (first ? [first, ...all.filter(g => g !== first)] : all).slice(0, 5);
+}
 /** One game shown large: on its own page, or as a slide. */
 function large(pick: Item) {
   return `${playLink(pick, "pic", `${picture(pick, true)}<span class="disc" aria-hidden="true"></span>`).replace("<a ", '<a tabindex="-1" aria-hidden="true" ')}
-      <div class="say">${game ? "" : `<p class="lead">Popular now</p>`}<h2>${esc(pick.name)}</h2><p>${esc(pick.description)}</p>${need(pick) ? `<p class="need">${esc(need(pick))}</p>` : ""}
+      <div class="say">${game ? "" : `<p class="lead">${season && pick.cats.includes(season.id) ? `<span class="season">${STAR}${esc(season.name)} pick</span>` : "Popular now"}</p>`}<h2>${esc(pick.name)}</h2><p>${esc(pick.description)}</p>${need(pick) ? `<p class="need">${esc(need(pick))}</p>` : ""}
       <p class="acts">${playLink(pick, "go", "Play")}<button type="button" class="ghost" data-share="g/${esc(pick.slug)}/">${SHARE}Share</button></p>
       <p class="by">${pick.by}${pick.host ? `<br>Opens ${esc(pick.host)} in a new tab` : ""}${game && pick.away ? `<br>Is this your game? <a href="/contact/?game=${encodeURIComponent(pick.slug)}">Change it or take it down</a>` : ""}</p>${talkButton(pick)}</div>${game && pick.story ? `<div class="story"><h3>About this game</h3><p>${esc(pick.story)}</p></div>` : ""}`;
 }
