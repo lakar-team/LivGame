@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Livgame Arcade</title>
+    <!-- vite.config.ts makes a copy of this page for every game and category, with these filled in from src/lobby/pages.ts -->
+    <meta property="og:site_name" content="Livgame Arcade" />
     <meta property="og:title" content="Livgame Arcade" />
     <meta property="og:description" content="Small browser games to play right away, plus good ones by other people, many made with AI." />
     <meta property="og:type" content="website" />
@@ -11,34 +13,31 @@
     <meta property="og:image" content="https://livgame.pages.dev/og/arcade.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Livgame Arcade" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="description" content="Small browser games. Pick one and play." />
+    <meta name="theme-color" content="#ffd21a" />
     <link rel="stylesheet" href="/src/lobby/lobby.css" />
   </head>
   <body>
-    <header class="top">
-      <h1 id="site-name">Livgame Arcade</h1>
-      <p class="sub">Small browser games. Pick one and play.</p>
-      <p class="now" id="now"><span class="dot"></span><b id="n-now">–</b> here now <span class="sep">·</span> <b id="n-total">–</b> visitors</p>
-      <div class="where" id="where" hidden></div>
+    <header class="band">
+      <div class="top">
+        <h1><a href="/" id="site-name" data-view="">Livgame Arcade</a></h1>
+        <p class="now"><span class="dot"></span><b id="n-now">–</b> here now, <b id="n-total">–</b> visitors <span id="where"></span></p>
+      </div>
+      <div id="hero" class="hero"></div>
     </header>
     <main>
       <div class="find-row">
         <input id="q" type="search" placeholder="Search games or makers" aria-label="Search games or makers" autocomplete="off">
         <label id="sort-row" hidden>Sort by <select id="sort"><option value="">Popular</option><option value="top">Top rated</option><option value="plays">Most played</option></select></label>
       </div>
-      <div class="cats" id="cats" role="group" aria-label="Category"></div>
-      <p class="sec-sub" id="none" role="status" hidden></p>
-      <section>
-      <h2 class="sec">Made here</h2>
-      <div id="grid" class="grid" aria-live="polite"></div>
-      </section>
-      <section>
-      <h2 class="sec" id="found-title">Found around the web</h2>
-      <p class="sec-sub">Games by other people, many of them made with AI, picked by hand. Each opens in a new tab on its own site.</p>
-      <div id="found" class="grid"></div>
-      </section>
+      <nav class="cats" id="cats" aria-label="Categories"></nav>
+      <p class="none" id="none" role="status" hidden></p>
+      <div id="grid" class="grid"></div>
+      <p class="foot">Many of these games were made with AI, and most are by other people. Those open in a new tab on the maker's own site.</p>
     </main>
+    <p class="toast" id="toast" role="status"></p>
     <script type="module" src="/src/lobby/main.ts"></script>
     <script src="/hub.js" data-game="lobby" defer></script>
   </body>

@@ -20,7 +20,12 @@
   function post(url, body) {
     return fetch(url, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   }
+  // Games opened in this browser, so the main page can offer their stars.
+  function played() { try { return JSON.parse(localStorage.getItem("lg_played") || "[]"); } catch (e) { return []; } }
+  function remember(id) { try { var p = played(); if (p.indexOf(id) < 0) localStorage.setItem("lg_played", JSON.stringify(p.concat(id))); } catch (e) {} }
   function ping(kind, id) {
+    if (navigator.webdriver && location.protocol === "https:") return Promise.resolve();      // automated test browsers are not visitors
+    if (kind === "start" && (id || isGame)) remember(id || game);
     var from = "";
     if (kind === "start") { try { from = new URLSearchParams(location.search).get("ref") || document.referrer || ""; } catch (e) {} }
     try { return post("/api/ping", { vid: vid, game: id || game, kind: kind, from: from.slice(0, 200) }).catch(function () {}); } catch (e) { return Promise.resolve(); }
@@ -48,7 +53,7 @@
     })(n);
     draw();
   }
-  window.LG = { vid: vid, post: post, opened: function (id) { return ping("start", id); }, stars: stars };
+  window.LG = { vid: vid, post: post, opened: function (id) { return ping("start", id); }, played: played, stars: stars };
   var sc = document.createElement("style");
   sc.textContent = ".lg-stars{display:inline-flex}.lg-stars button{all:unset;box-sizing:border-box;cursor:pointer;width:26px;height:32px;text-align:center;font:20px/32px system-ui,sans-serif;color:#5d5d78}" +
     ".lg-stars button.on{color:#ffc94d}.lg-stars:hover button{color:#ffc94d}.lg-stars button:hover~button{color:#5d5d78}.lg-stars button:focus-visible{outline:2px solid #fff;border-radius:6px}";

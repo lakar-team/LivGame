@@ -40,9 +40,13 @@ Every game page loads `/hub.js`, which adds a **← All games** button (and an *
 
 ### Games by other people
 
-`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files. `id` must never change (ratings hang on it). The picture is `src/lobby/thumbs/<id>.jpg` (640x360), the share picture the game itself publishes, or a shot of its title screen; take it down if the maker asks. Without one the card shows the name. `cats` puts a game under the category buttons (the list is `CATS` in `src/lobby/main.ts`; our own games have it in `game.json`). `likes` is the likes on the maker's post when it was added, a head start until people here have tried it. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
+`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files. `id` must never change (ratings hang on it). The picture is `src/lobby/thumbs/<id>.jpg` (640x360) with a larger one in `src/lobby/art/<id without x->.jpg` (up to 1200x675, used when the game is shown large), the share picture the game itself publishes, or a shot of its title screen; take it down if the maker asks. Without one the card shows the name. `cats` puts a game under the category buttons (the list is `src/lobby/cats.json`; our own games have it in `game.json`). `likes` is the likes on the maker's post when it was added, a head start until people here have tried it. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
 
 Pictures for shared links are `public/og/<page>.jpg` (1200x630), used by the `og:` tags in each page.
+
+### Sharing
+
+Every game has its own address, `/g/<slug>/`, and every category too, `/c/<slug>/`. They show the main page with that game or category first, and carry their own title, text and picture for Threads, WhatsApp and so on. `src/lobby/pages.ts` lists them and `vite.config.ts` builds one page for each. The pictures are `public/og/*.jpg`: after adding or renaming a game or category, run `node tools/share-pictures.cjs` (needs Playwright). A missing picture gives a build warning and the arcade's own is used.
 
 ## Visitors, plays and ratings
 
