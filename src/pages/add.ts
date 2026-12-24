@@ -5,23 +5,31 @@ const field = (n: string) => f.elements.namedItem(n) as HTMLInputElement;
 const chosen = () => [...f.querySelectorAll<HTMLInputElement>("[name=cats]:checked")].map(i => i.value);
 let pic = "", ownPic = false, last = "", run = 0; const typed = new Set<string>();      // what people typed themselves is never overwritten
 
-/* ---------- the picture: cut to 16:9, at most 1200 wide, always a JPEG ---------- */
+/* ---------- the picture: cut to 16:9, at most 1200 wide, always a JPEG of about 100 KB or less so the database lasts ---------- */
 async function shrink(src: Blob): Promise<string> {
   const b = await createImageBitmap(src); if (b.width < 200 || b.height < 110) throw new Error("small");
-  const k = 16 / 9, w = Math.min(b.width, b.height * k), h = w / k, W = Math.min(1200, Math.round(w)), c = document.createElement("canvas"); c.width = W; c.height = Math.round(W / k);
-  const x = c.getContext("2d")!; x.fillStyle = "#17181c"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, (b.width - w) / 2, (b.height - h) / 2, w, h, 0, 0, c.width, c.height);
-  for (const q of [.84, .7, .5]) { const d = c.toDataURL("image/jpeg", q); if (d.length < 600_000) return d; } throw new Error("large");
+  const k = 16 / 9, w = Math.min(b.width, b.height * k), h = w / k, c = document.createElement("canvas"), x = c.getContext("2d")!; let d = "";
+  for (const [max, q] of [[1200, .8], [1200, .68], [1000, .68], [1000, .55], [800, .55], [640, .5]]) {      // the first that is small enough
+    const W = Math.min(max, Math.round(w)); c.width = W; c.height = Math.round(W / k); x.imageSmoothingQuality = "high"; x.fillStyle = "#17181c"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, (b.width - w) / 2, (b.height - h) / 2, w, h, 0, 0, c.width, c.height);
+    d = c.toDataURL("image/jpeg", q); if (d.length < 135_000) break;
+  }
+  return d;
 }
-$<HTMLInputElement>("pic").addEventListener("change", async e => {
-  const file = (e.target as HTMLInputElement).files?.[0]; if (!file) return;
-  try { pic = await shrink(file); ownPic = true; say.textContent = ""; } catch { say.textContent = "That picture didn't work. Try a JPG or PNG at least 200 pixels wide."; } draw();
-});
+const input = $<HTMLInputElement>("pic"), picSay = $("picsay");
+async function use(file?: File | null) {
+  if (!file || rest.hidden) return; try { pic = await shrink(file); ownPic = true; picSay.textContent = ""; } catch { picSay.textContent = "That picture didn't work. Try a JPG or PNG at least 200 pixels wide."; } input.value = ""; draw();
+}
+const imageIn = (d: DataTransfer | null) => [...d?.files ?? []].find(x => x.type.startsWith("image/"));
+input.addEventListener("change", () => use(input.files?.[0]));
+addEventListener("paste", e => { const i = imageIn(e.clipboardData); if (i) { e.preventDefault(); use(i); } });
+addEventListener("dragover", e => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
+addEventListener("drop", e => { if (e.dataTransfer?.files.length) { e.preventDefault(); use(imageIn(e.dataTransfer)); } });
 
 /* ---------- the card, as it will look on the main page ---------- */
 function draw() {
-  const el = (t: string, c: string, s = "") => { const e = document.createElement(t); e.className = c; e.textContent = s; return e; }, name = field("name").value.trim() || "Your game", cover = el("div", "cover");
-  if (pic) { const i = new Image(); i.src = pic; i.alt = ""; cover.append(i); } else cover.append(el("span", "noimg", name)); cover.append(el("span", "disc"));
-  const card = el("article", "card"); card.append(cover, el("h3", "", name), el("p", "about", field("about").value), el("p", "by", field("maker").value ? `By ${field("maker").value}` : "")); $("card").replaceChildren(card);
+  const el = (t: string, c: string, s = "") => { const e = document.createElement(t); e.className = c; e.textContent = s; return e; }, name = field("name").value.trim() || "Your game", cover = el("button", "cover") as HTMLButtonElement, label = pic ? "Change picture" : "Add a picture"; cover.type = "button"; cover.onclick = () => input.click(); cover.setAttribute("aria-label", label); $("picbtn").textContent = label;
+  if (pic) { const i = new Image(); i.src = pic; i.alt = ""; cover.append(i); } else cover.append(el("span", "noimg", name)); cover.append(el("span", "swap", label), el("span", "disc"));
+  const card = el("article", "card"); card.append(cover, el("h3", "", name), el("p", "about", field("about").value), el("p", "by", field("maker").value ? `By ${field("maker").value}` : "")); const focused = $("card").contains(document.activeElement); $("card").replaceChildren(card); if (focused) cover.focus();
   $("left").textContent = `${160 - field("about").value.length} letters left`;
 }
 
@@ -31,9 +39,10 @@ async function look() {
   let d: { url?: string; name?: string; about?: string; image?: string | null; error?: string };
   try { d = await window.LG!.post("/api/look", { url }).then(r => r.json()); } catch { d = { error: "unreachable" }; } if (me !== run) return;
   if (d.error === "address") { found.textContent = "That doesn't look like a web address. It should start with https://"; last = ""; return; }
+  if (d.error === "here") { found.textContent = "That's a page on this site. Paste the link to the game itself."; return; }
   rest.hidden = false; $("look").hidden = false;
   if (!d.error) { if (d.name && !typed.has("name")) field("name").value = d.name; if (d.about && !typed.has("about")) field("about").value = d.about; if (!ownPic) { pic = ""; if (d.image) try { pic = await shrink(await (await fetch(d.image)).blob()); } catch { /* they can choose one */ } } }
-  if (me !== run) return; found.textContent = d.error ? "We couldn't read that page, so please fill this in yourself." : pic || ownPic ? "Found it. Check the details and change anything you like." : "Found it, but without a picture. You can add one below."; draw();
+  if (me !== run) return; found.textContent = d.error ? "We couldn't read that page, so please fill this in yourself." : pic || ownPic ? "Found it. Check the details and change anything you like." : "Found it, but without a picture. You can add one here."; draw();
 }
 field("url").addEventListener("change", look); field("url").addEventListener("paste", () => setTimeout(look));
 f.addEventListener("input", e => {
