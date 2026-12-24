@@ -4,7 +4,7 @@ import { isVid, json, now, read, using, type Ctx } from "../../server/db";
 import { CATS, STORY, line, lines, same, slugFor, webAddress, type Added } from "../../server/added";
 import found from "../../src/lobby/found.json";
 
-const PER_DAY = 5, WAITING = 200, PIC = 140_000;
+const PER_DAY = 30, WAITING = 200, PIC = 140_000;
 export const onRequestGet = async ({ request, env }: Ctx) => {
   const db = env.DB, vid = request.headers.get("x-vid") ?? ""; if (!db) return json({ error: "off" }, 503); if (!isVid(vid)) return json({ error: "bad" }, 400);
   const r = await using(db, () => db.prepare("SELECT id, name, state FROM added WHERE vid = ? ORDER BY id DESC LIMIT 20").bind(vid).all<Added>());
@@ -23,7 +23,7 @@ export const onRequestPost = async ({ request, env }: Ctx) => {
   return using(db, async () => {
     if (!await db.prepare("SELECT 1 AS ok FROM visitors WHERE vid = ?").bind(vid).first()) return json({ error: "bad" }, 403);
     const n = await db.prepare("SELECT (SELECT COUNT(*) FROM added WHERE key = ?1 AND state <> 'off') AS dup, (SELECT COUNT(*) FROM added WHERE vid = ?2 AND at > ?3) AS mine, (SELECT COUNT(*) FROM added WHERE state = 'new') AS waiting").bind(key, vid, t - 86400).first<{ dup: number; mine: number; waiting: number }>();
-    if (n?.dup) return json({ error: "already" }, 409); if (n && (n.mine >= PER_DAY || n.waiting >= WAITING)) return json({ error: "enough" }, 429);
+    if (n?.dup) return json({ error: "already" }, 409); if (n && n.waiting >= WAITING) return json({ error: "full" }, 429); if (n && n.mine >= PER_DAY) return json({ error: "enough" }, 429);
     const g = await db.prepare("INSERT INTO added (url, key, name, about, story, maker, link, cats, contact, role, vid, at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new') RETURNING id").bind(url.href, key, name, about, story, maker, link?.href ?? "", kinds.join(","), contact, role, vid, t).first<{ id: number }>();
     if (pic && g) await db.prepare("INSERT INTO pics (id, data) VALUES (?, ?)").bind(g.id, pic).run();
     return json({ ok: true });
