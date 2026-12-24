@@ -40,7 +40,7 @@ Every game page loads `/hub.js`, which adds a **← All games** button (and an *
 
 ### Games by other people
 
-`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files. `id` must never change (ratings hang on it). The picture is `src/lobby/thumbs/<id>.jpg` (640x360), the share picture the game itself publishes; take it down if the maker asks. Without one the card shows the name. `cats` puts a game under the category buttons (the list is `CATS` in `src/lobby/main.ts`; our own games have it in `game.json`). `likes` is the likes on the maker's post when it was added, a head start until people here have tried it. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
+`src/lobby/found.json` lists them (name, play link, description, who posted it, their post, tags). They are links only: no copied files. `id` must never change (ratings hang on it). The picture is `src/lobby/thumbs/<id>.jpg` (640x360), the share picture the game itself publishes, or a shot of its title screen; take it down if the maker asks. Without one the card shows the name. `cats` puts a game under the category buttons (the list is `CATS` in `src/lobby/main.ts`; our own games have it in `game.json`). `likes` is the likes on the maker's post when it was added, a head start until people here have tried it. Set `shared` when the person who posted it may not be the maker, `maker` when you know who made it, and `off` to hide an entry.
 
 Pictures for shared links are `public/og/<page>.jpg` (1200x630), used by the `og:` tags in each page.
 
