@@ -7,7 +7,7 @@ export const CATS = cats.map(c => c.id).filter(c => c !== "here");
 /** /g/<number>-<name>/ is the address of an added game. */
 export const slugFor = (g: { id: number; name: string }) => `${g.id}-${g.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "game"}`;
 /** A new picture gets a new address, so nobody keeps seeing the old one. */
-export const picture = (id: number, at: number) => `/api/pic/${id}${at ? `?v=${at}` : ""}`;
+export const picture = (id: number | string, at: number) => `/api/pic/${id}${at ? `?v=${at}` : ""}`;
 export const liveOne = (db: DB, id: number) => db.prepare("SELECT id, url, name, about, maker, link, cats, at, state FROM added WHERE id = ? AND state = 'live'").bind(id).first<Added>();
 /** One line of plain text: no control or invisible characters. */
 export const line = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
