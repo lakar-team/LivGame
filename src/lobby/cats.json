@@ -8,5 +8,6 @@
   {"id": "quick", "slug": "quick", "name": "Quick play", "title": "Quick games"},
   {"id": "friends", "slug": "friends", "name": "With friends", "title": "Games to play with friends"},
   {"id": "my", "slug": "malaysia", "name": "Malaysia", "title": "Malaysian games"},
-  {"id": "here", "slug": "made-here", "name": "Made here", "title": "Games made here"}
+  {"id": "here", "slug": "made-here", "name": "Made here", "title": "Games made here"},
+  {"id": "xmas", "slug": "christmas", "name": "Christmas", "title": "Christmas games", "text": "Sleighs, snow and Santa. Free, and no download.", "season": ["12-01", "01-06"], "words": "christmas|xmas|x-mas|santa|santas|sleigh|sleighs|reindeer|krismas|natal"}
 ]

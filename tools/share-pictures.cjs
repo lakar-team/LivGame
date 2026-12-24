@@ -20,13 +20,15 @@ h1{flex:1;min-width:0;white-space:nowrap;font-weight:900;font-stretch:118%;lette
 .by{flex:none;height:46px}.logo{height:104px;margin-right:auto}
 .disc{flex:none;width:84px;height:84px;border-radius:50%;background:#17181c;display:grid;place-items:center}.disc::before{content:"";margin-left:8px;border:solid transparent;border-width:19px 0 19px 31px;border-left-color:#ffd21a}
 .big{flex:1;display:flex;align-items:center;padding:0 44px;background:#17181c;color:#ffd21a;font-size:150px;font-weight:900;font-stretch:118%;letter-spacing:-.03em;line-height:.95}
+.snow{position:relative;isolation:isolate;background:#c4161c;color:#fff}.snow i{position:absolute;z-index:-1;aspect-ratio:1;border-radius:50%;background:#fff}
 </style>`;
 const bar = (title, end) => `<div class="bar"><h1>${esc(title)}</h1>${end}</div>`;
 const tiles = (list, max) => { const p = list.filter(g => g.img).slice(0, max), n = p.length >= 6 ? 6 : p.length >= 4 ? 4 : p.length, cols = n === 6 ? 3 : n === 4 ? 2 : n; return `<div class="art" style="grid:repeat(2,minmax(0,1fr))/${n === 3 ? "2fr 1fr" : `repeat(${cols},minmax(0,1fr))`}">${p.slice(0, n).map((g, i) => `<img src="${g.img}"${n < 4 && (i === 0 || n < 3) ? ' style="grid-row:span 2"' : ""}>`).join("")}</div>`; };
 const DISC = `<span class="disc"></span>`, LOGO = data(path.join(root, "public/logo.svg"), "image/svg+xml"), BY = `<img class="by" src="${LOGO}">`;
+const SNOW = Array.from({ length: 70 }, (_, i) => [(i * 61.8) % 98, (i * 37.3 + 7) % 95, i]).filter(([x, y]) => x > 82 || y < 32 || y > 64).map(([x, y, i]) => `<i style="left:${x}%;top:${y}%;width:${6 + i * 7 % 13}px;opacity:${.45 + i % 5 / 9}"></i>`).join("");      // clear of the lettering
 const pages = [
   ["arcade", tiles(games, 6) + `<div class="bar"><img class="logo" src="${LOGO}">${DISC}</div>`],
-  ...cats.map(c => [`c-${c.slug}`, tiles(games.filter(g => g.cats.includes(c.id)), 6) + bar(c.title, BY)]),
+  ...cats.map(c => { const list = games.filter(g => g.cats.includes(c.id)); return [`c-${c.slug}`, (list.length ? tiles(list, 6) : `<div class="big snow">${SNOW}${esc(c.name)}</div>`) + bar(c.title, BY)]; }),      // a season's games come and go, so its picture has none
   ...games.map(g => [g.slug, g.img ? `<div class="art"><img src="${g.img}"></div>` + bar(g.name, BY + DISC) : `<div class="big">${esc(g.name)}</div>` + bar("", BY + DISC)]),
 ];
 (async () => {
