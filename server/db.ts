@@ -28,6 +28,12 @@ export const now = () => Math.floor(Date.now() / 1000);
 export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
 export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });
 
+/** Networks of cloud companies: link checkers, search engines, scripts and AI agents, not people at home or on a phone.
+    Leave out Cloudflare, Akamai and Fastly: iPhones with Private Relay and some VPNs come through them. */
+const CLOUDS = new Set([32934, 63293, 16509, 14618, 15169, 396982, 8075, 31898, 14061, 24940, 213230, 16276, 63949, 20473, 45102, 37963, 132203, 45090, 136907, 138699, 396986, 399358]);
+//                      Meta          Amazon        Google         Microsoft Oracle DigitalOcean Hetzner OVH Linode Vultr Alibaba     Tencent        Huawei  ByteDance       Anthropic
+export const isMachine = (request: Request) => CLOUDS.has(Number((request as unknown as { cf?: { asn?: number } }).cf?.asn));
+
 /** Recent interest in a game, halving every 5 days. An open adds heatNow() to a running sum; dividing the sum by heatNow() later gives the faded value, so old rows never need updating. */
 export const heatNow = (at = now()) => 2 ** ((at - 1798000000) / (5 * 86400));
 

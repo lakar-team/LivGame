@@ -21,7 +21,6 @@ export const onRequestPost = async ({ request, env }: Ctx) => {
   const pic = b.pic ? /^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+={0,2})$/.exec(String(b.pic))?.[1] ?? "" : null; if (pic === "" || (pic && pic.length > PIC)) return json({ error: "picture" }, 400);
   const key = same(url.href); if (found.some(f => !(f as { off?: boolean }).off && same(f.play) === key)) return json({ error: "already" }, 409);
   return using(db, async () => {
-    if (!await db.prepare("SELECT 1 AS ok FROM visitors WHERE vid = ?").bind(vid).first()) return json({ error: "bad" }, 403);
     const n = await db.prepare("SELECT (SELECT COUNT(*) FROM added WHERE key = ?1 AND state <> 'off') AS dup, (SELECT COUNT(*) FROM added WHERE vid = ?2 AND at > ?3) AS mine, (SELECT COUNT(*) FROM added WHERE state = 'new') AS waiting").bind(key, vid, t - 86400).first<{ dup: number; mine: number; waiting: number }>();
     if (n?.dup) return json({ error: "already" }, 409); if (n && n.waiting >= WAITING) return json({ error: "full" }, 429); if (n && n.mine >= PER_DAY) return json({ error: "enough" }, 429);
     const g = await db.prepare("INSERT INTO added (url, key, name, about, story, maker, link, cats, contact, role, vid, at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new') RETURNING id").bind(url.href, key, name, about, story, maker, link?.href ?? "", kinds.join(","), contact, role, vid, t).first<{ id: number }>();

@@ -17,6 +17,17 @@
     vid = vid.toLowerCase().replace(/[^a-z0-9-]/g, "").padEnd(16, "0").slice(0, 64);
     try { localStorage.setItem("lg_vid", vid); } catch (e) {}
   }
+  // ?count=off keeps this browser out of the numbers (for the owner and their helpers), ?count=on brings it back.
+  var off = false;
+  try {
+    var here = new URL(location.href), want = here.searchParams.get("count");
+    if (want === "off") localStorage.setItem("lg_off", "1"); else if (want === "on") localStorage.removeItem("lg_off");
+    off = localStorage.getItem("lg_off") === "1";
+    if (want === "off" || want === "on") {
+      here.searchParams.delete("count"); history.replaceState(history.state, "", here);      // so nobody shares it by accident
+      var note = document.getElementById("toast"); if (note) { note.textContent = off ? "This browser is no longer counted" : "This browser is counted again"; note.classList.add("on"); setTimeout(function () { note.classList.remove("on"); }, 5000); }
+    }
+  } catch (e) {}
   function post(url, body) {
     var text = JSON.stringify(body);      // keepalive lets it finish while the page closes, but browsers refuse it for large messages
     return fetch(url, { method: "POST", keepalive: text.length < 30000, headers: { "content-type": "application/json" }, body: text });
@@ -25,6 +36,7 @@
   function played() { try { return JSON.parse(localStorage.getItem("lg_played") || "[]"); } catch (e) { return []; } }
   function remember(id) { try { var p = played(); if (p.indexOf(id) < 0) localStorage.setItem("lg_played", JSON.stringify(p.concat(id))); } catch (e) {} }
   function ping(kind, id) {
+    if (off) return Promise.resolve();
     if (location.protocol === "https:" && (navigator.webdriver || /bot|crawl|spider|headless|preview|lighthouse/i.test(navigator.userAgent))) return Promise.resolve();      // test browsers and search engines are not visitors
     if (kind === "start" && (id || isGame)) remember(id || game);
     var from = "";
