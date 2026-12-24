@@ -75,7 +75,7 @@ const luck = (id: string) => { let h = Math.floor(Date.now() / 864e5) | 0; for (
 /** Popular = how many people opened it lately (fading over days) + how well it is rated.
     A game few have tried yet also gets a head start from the likes on its maker's post and a little daily luck, so newcomers are seen too. */
 const popular = (g: Item) => { const s = scoreOf(g.id), untried = 20 / (20 + s.players); return Math.log(1 + (s.heat ?? 0)) + 1.2 * (rank(g.id) - 3.5) + untried * (1.5 * Math.log(1 + g.likes) / Math.log(10000) + 0.6 * luck(g.id)); };
-const CATS: [string, string][] = [["", "All"], ["action", "Action"], ["shooter", "Shooters"], ["racing", "Racing and flying"], ["sport", "Sport"], ["explore", "Explore"], ["quick", "Quick play"], ["friends", "With friends"]];
+const CATS: [string, string][] = [["", "All"], ["action", "Action"], ["shooter", "Shooters"], ["racing", "Racing and flying"], ["sport", "Sport"], ["build", "Build and manage"], ["explore", "Explore"], ["quick", "Quick play"], ["friends", "With friends"], ["my", "Malaysia"]];
 
 const url = new URLSearchParams(location.search), qEl = document.getElementById("q") as HTMLInputElement, sortEl = document.getElementById("sort") as HTMLSelectElement, catsEl = document.getElementById("cats")!, none = document.getElementById("none")!;
 let cat = CATS.some(c => c[0] === url.get("cat")) ? url.get("cat")! : ""; qEl.value = url.get("q") ?? "";
