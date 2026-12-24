@@ -57,7 +57,7 @@ function one(g){var r=el("div","add"),i=el("div","pic"),t=el("div"),a=el("a","",
  if(g.state==="live"){put("Save changes","live");put("Take down","off")}else{put("Put it live","live");if(g.state==="new")put("Decline","off")}
  var z=el("button","","Delete");z.onclick=function(){if(confirm("Delete "+g.name+" for good?"))act(z,{game:g.id,remove:true})};k.append(z);t.append(k);r.append(i,t);return r}
 function tile(v,l,s){var t=el("div","tile");t.append(l,el("b","",v),el("small","",s||"\u00a0"));return t}
-function draw(d){var o=$("out");o.textContent="";
+var d0;function draw(d){d0=d;var o=$("out");o.textContent="";
  var t=el("div","tiles"),ch=d.before?Math.round((d.visitors-d.before)/d.before*100):null;
  t.append(tile(num(d.live),"Here now","on this site"),
   tile(num(d.visitors),"Visitors",ch===null?period():(ch>=0?"+":"")+ch+"% on the "+(d.days===1?"day":d.days+" days")+" before"),
@@ -75,7 +75,10 @@ function draw(d){var o=$("out");o.textContent="";
 var ticked={};
 function people(L){var b=el("div","box"),x=el("button","","Remove ticked"),s=el("div","scroll"),t=el("table"),reg=null;b.style.marginTop="14px";try{reg=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
  function sync(){var n=L.filter(function(v){return ticked[v.vid]}).length;x.disabled=!n;x.textContent=n?"Remove "+n+(n===1?" visitor":" visitors"):"Remove ticked"}
- b.append(el("h2","","Latest visitors"),el("p","dim","The newest 50. Tick your own tests to take them out of every number, together with their ratings and comments."));
+ b.append(el("h2","","Latest visitors"),el("p","dim","The newest 100. Tick tests and bots to take them out of every number, together with their ratings and comments. Visits from data centres are no longer counted."));
+ var off=false;try{off=localStorage.getItem("lg_off")==="1"}catch(e){}var me=el("button","",off?"Count this browser again":"Don’t count this browser");me.onclick=function(){try{if(off)localStorage.removeItem("lg_off");else localStorage.setItem("lg_off","1")}catch(e){}draw(d0)};
+ var q=el("div","days"),by={};q.style.marginTop="10px";q.append(me);L.forEach(function(v){by[v.country]=(by[v.country]||0)+1});Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,8).forEach(function(c){var n=c;try{n=c==="XX"?"Unknown":reg.of(c)}catch(e){}var k=el("button","","Tick "+n+" ("+by[c]+")");k.onclick=function(){var set=L.filter(function(v){return v.country===c}),all=set.every(function(v){return ticked[v.vid]});set.forEach(function(v){if(all)delete ticked[v.vid];else ticked[v.vid]=1});draw(d0)};q.append(k)});b.append(q);
+ b.append(el("p","dim","To keep a helper out of the numbers, such as an AI, have it open livgame.pages.dev/?count=off once."));
  L.forEach(function(v){var r=el("tr"),c=el("td"),l=el("label"),i=el("input");i.type="checkbox";i.checked=!!ticked[v.vid];i.onchange=function(){if(i.checked)ticked[v.vid]=1;else delete ticked[v.vid];sync()};var n=v.country;try{n=v.country==="XX"?"Unknown":reg.of(v.country)}catch(e){}l.append(i," "+n);c.append(l);r.append(c);[when(v.at),v.source,v.device,num(v.opens)+(v.opens===1?" open":" opens")].forEach(function(q){r.append(el("td","",q))});t.append(r)});
  x.onclick=function(){var v=L.filter(function(q){return ticked[q.vid]}).map(function(q){return q.vid});if(!confirm("Remove "+v.length+" and everything they left? This can’t be undone."))return;x.disabled=true;fetch("/api/forget",{method:"POST",headers:{"content-type":"application/json","x-stats-key":key},body:JSON.stringify({vids:v})}).then(function(r){if(!r.ok)throw 0;ticked={};load()}).catch(function(){x.disabled=false;x.textContent="Try again"})};
  s.append(t);b.append(s,x);sync();return b}

@@ -3,7 +3,7 @@ import { heatNow, isOwner, isVid, json, read, using, type Ctx } from "../../serv
 
 export const onRequestPost = async ({ request, env }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
-  const b = await read(request, 8000), vids = (Array.isArray(b?.vids) ? b.vids : []).filter((v): v is string => typeof v === "string" && isVid(v)).slice(0, 50); if (!vids.length) return json({ error: "bad" }, 400);
+  const b = await read(request, 8000), vids = (Array.isArray(b?.vids) ? b.vids : []).filter((v): v is string => typeof v === "string" && isVid(v)).slice(0, 100); if (!vids.length) return json({ error: "bad" }, 400);
   return using(db, async () => {
     const list = JSON.stringify(vids), mine = "vid IN (SELECT value FROM json_each(?1))", run = (q: string) => db.prepare(q).bind(list);
     const games = (await run(`SELECT game FROM players WHERE ${mine} UNION SELECT game FROM comments WHERE ${mine}`).all<{ game: string }>()).results.map(r => r.game);

@@ -3,7 +3,7 @@
 //   kind "beat"   still here; adds the time since the last message
 //   kind "back"   the tab is visible again; the time away is not counted
 // Keeps a random id from the visitor's browser, the country Cloudflare reports, phone or computer, and the site they came from. Never the IP address.
-import { BEAT, isAdded, isAway, heatNow, isPage, isVid, now, read, today, using, type Ctx } from "../../server/db";
+import { BEAT, isAdded, isAway, isMachine, heatNow, isPage, isVid, now, read, today, using, type Ctx } from "../../server/db";
 import { liveOne } from "../../server/added";
 
 const none = (status = 204) => new Response(null, { status });
@@ -15,7 +15,7 @@ function sourceOf(from: string, host: string) {
 }
 
 export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
-  const db = env.DB; if (!db) return none();
+  const db = env.DB; if (!db || isMachine(request)) return none();      // visits from data centres are not people
   const b = await read(request); if (!b) return none(400);
   const vid = String(b.vid ?? ""), game = String(b.game ?? ""), kind = String(b.kind ?? "");
   if (!isVid(vid) || !isPage(game) || !["start", "beat", "back"].includes(kind)) return none(400);
