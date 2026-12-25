@@ -56,6 +56,7 @@ Every game has its own address, `/g/<slug>/`, and every category too, `/c/<slug>
 Cloudflare Pages Functions (`functions/api/`, shared code in `server/`) with a **D1** database. Until a database is connected the site works, the counters show dashes, and stars and comments stay hidden.
 
 - **Counted:** visitors, plays per game, time on our own games, country, phone or computer, and the site someone came from (or a `?ref=name` tag on the link). A visitor is a random id kept in their browser. IP addresses are never stored.
+- **Visitors, visits, time:** a visitor is one browser. A visit starts when someone arrives, or returns after half an hour away (`TRIP` in `server/db.ts`, counted per day in the table `trips`). Days from before that table existed count one visit per visitor. Time is how long our own pages were on screen.
 - **Games on other sites:** only that the link was opened from here. What happens there can't be seen.
 - **Order of the cards:** "Popular" mixes recent opens (each visitor once a day, fading by half every 5 days) with the star rating. Games few people have tried get a head start from `likes` and some daily luck. See `popular` in `src/lobby/main.ts`.
 - **Ratings:** 1 to 5 stars, one per browser and game, only after opening the game from this site.

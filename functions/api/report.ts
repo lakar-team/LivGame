@@ -27,11 +27,17 @@ async function report(db: DB, days: number) {
     all<{ id: number; game: string; kind: string; name: string; body: string; at: number; hidden: number; reports: number }>("SELECT id, game, kind, name, body, at, hidden, (SELECT COUNT(*) FROM reports r WHERE r.id = c.id) AS reports FROM comments c ORDER BY id DESC LIMIT 60"),
     all<{ vid: string; at: number; country: string; source: string; device: string; opens: number }>("SELECT vid, first_seen AS at, country, source, device, (SELECT COALESCE(SUM(opens), 0) FROM visits w WHERE w.vid = v.vid) AS opens FROM visitors v ORDER BY first_seen DESC LIMIT 100"),
   ]);
+  // Visits have been counted since the first day in "trips". Before that, and on that day for people without one, each visitor's day counts as one visit.
+  const since = (await one<{ d: string | null }>("SELECT MIN(day) AS d FROM trips"))?.d ?? "9999-12-31";
+  const perDay = await all<{ day: string; trips: number; secs: number; fresh: number }>(`SELECT day, SUM(trips) AS trips, SUM(secs) AS secs, SUM(fresh) AS fresh FROM (
+    SELECT day, n AS trips, 0 AS secs, 0 AS fresh FROM trips WHERE day >= ?1
+    UNION ALL SELECT day, CASE WHEN day <= ?2 AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.day = v.day AND t.vid = v.vid) THEN 1 ELSE 0 END, SUM(secs), 0 FROM visits v WHERE day >= ?1 GROUP BY day, vid
+    UNION ALL SELECT date(first_seen, 'unixepoch'), 0, 0, 1 FROM visitors WHERE first_seen >= ?3) GROUP BY day`, from, since, start);
   const renamed = await all<{ game: string; name: string }>("SELECT game, name FROM edits WHERE name IS NOT NULL"), added = await all<{ id: number; name: string }>("SELECT id, name FROM added WHERE state = 'live' ORDER BY id"), names: Record<string, string> = { ...NAMES, ...Object.fromEntries(renamed.map(r => [r.game, r.name])), ...Object.fromEntries(added.map(a => [`u-${a.id}`, a.name])) };
-  const by = new Map(daily.map(r => [r.day, r.n])), g = new Map(games.map(r => [r.game, r])), tot = new Map(totals.map(r => [r.game, r])), lobby = g.get("lobby");
+  const by = new Map(daily.map(r => [r.day, r.n])), more = new Map(perDay.map(r => [r.day, r])), g = new Map(games.map(r => [r.game, r])), tot = new Map(totals.map(r => [r.game, r])), lobby = g.get("lobby");
   return {
-    days, live: live?.n ?? 0, visitors: cur?.n ?? 0, before: prev?.n ?? 0, fresh: fresh?.n ?? 0, back: back?.n ?? 0, secs: cur?.secs ?? 0, mainPage: lobby?.players ?? 0,
-    daily: Array.from({ length: days }, (_, i) => { const day = today(days - 1 - i); return { day, n: by.get(day) ?? 0 }; }),
+    days, live: live?.n ?? 0, visitors: cur?.n ?? 0, before: prev?.n ?? 0, fresh: fresh?.n ?? 0, back: back?.n ?? 0, trips: perDay.reduce((a, r) => a + r.trips, 0), since, secs: cur?.secs ?? 0, mainPage: lobby?.players ?? 0,
+    daily: Array.from({ length: days }, (_, i) => { const day = today(days - 1 - i); const m = more.get(day); return { day, n: by.get(day) ?? 0, fresh: m?.fresh ?? 0, trips: m?.trips ?? 0, secs: m?.secs ?? 0 }; }),
     games: Object.keys(names).filter(k => k !== "lobby").map(k => ({ id: k, name: names[k], away: isAway(k), players: g.get(k)?.players ?? 0, opens: g.get(k)?.opens ?? 0, secs: g.get(k)?.secs ?? 0, allTime: tot.get(k)?.players ?? 0, stars: tot.get(k)?.stars ?? 0, votes: tot.get(k)?.votes ?? 0 })).sort((a, b) => b.players - a.players || b.allTime - a.allTime),
     countries, sources, devices, latest, comments: comments.map(c => ({ ...c, game: names[c.game] ?? c.game })),
   };
