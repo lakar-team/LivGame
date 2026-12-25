@@ -3,7 +3,7 @@
 //   kind "beat"   still here; adds the time since the last message
 //   kind "back"   the tab is visible again; the time away is not counted
 // Keeps a random id from the visitor's browser, the country Cloudflare reports, phone or computer, and the site they came from. Never the IP address.
-import { BEAT, isAdded, isAway, isMachine, heatNow, isPage, isVid, now, read, today, using, type Ctx } from "../../server/db";
+import { BEAT, TRIP, isAdded, isAway, isMachine, heatNow, isPage, isVid, now, read, today, using, type Ctx } from "../../server/db";
 import { liveOne } from "../../server/added";
 
 const none = (status = 204) => new Response(null, { status });
@@ -26,6 +26,8 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
     const c = String((request as unknown as { cf?: { country?: string } }).cf?.country ?? "").toUpperCase(), country = /^[A-Z0-9]{2}$/.test(c) ? c : "XX";      // XX = unknown
     const gap = "COALESCE((SELECT CASE WHEN ?5 = 1 AND ?4 - last_seen BETWEEN 0 AND " + (BEAT + 30) + " THEN ?4 - last_seen ELSE 0 END FROM sessions WHERE vid = ?3 AND game = ?2), 0)";
     const jobs = [db.prepare(`INSERT INTO visits (day, game, vid, opens, secs) VALUES (?1, ?2, ?3, ?6, ${gap}) ON CONFLICT (day, game, vid) DO UPDATE SET opens = opens + excluded.opens, secs = secs + excluded.secs RETURNING opens`).bind(today(), game, vid, t, kind === "beat" ? 1 : 0, start)];
+    // A visit: arriving, or returning after half an hour without a sign of life. Must come before "sessions" is updated below.
+    if (!away && kind !== "beat") jobs.push(db.prepare("INSERT INTO trips (day, vid, n) SELECT ?1, ?2, 1 WHERE NOT EXISTS (SELECT 1 FROM sessions WHERE vid = ?2 AND last_seen > ?3) ON CONFLICT (day, vid) DO UPDATE SET n = n + 1").bind(today(), vid, t - TRIP));
     if (!away) jobs.push(db.prepare("INSERT INTO sessions (vid, game, last_seen) VALUES (?, ?, ?) ON CONFLICT (vid, game) DO UPDATE SET last_seen = excluded.last_seen").bind(vid, game, t));
     if (start) {
       const device = /Mobi|Android|iPhone|iPad/i.test(request.headers.get("user-agent") ?? "") ? "phone" : "computer";

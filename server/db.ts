@@ -24,6 +24,7 @@ export const NAMES: Record<string, string> = Object.fromEntries([...[circus, dem
 
 export const BEAT = 180;                // a page says "still here" every 3 minutes (the same number is in public/hub.js)
 export const LIVE = BEAT + 30;      // and counts as "here now" for this long after
+export const TRIP = 1800;             // coming back after half an hour away is a new visit
 export const now = () => Math.floor(Date.now() / 1000);
 export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
 export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });
@@ -42,6 +43,7 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, country TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS sessions (vid TEXT NOT NULL, game TEXT NOT NULL, last_seen INTEGER NOT NULL, PRIMARY KEY (vid, game)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, game TEXT NOT NULL, vid TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, game, vid)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS trips (day TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS players (game TEXT NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS ratings (game TEXT NOT NULL, vid TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, heat REAL NOT NULL DEFAULT 0) WITHOUT ROWID",
