@@ -130,7 +130,11 @@ function writeAddress(push: boolean) {
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 const wordsOf = (g: Item) => plain([g.name, g.description, g.words, ...g.tags, ...g.cats.map(c => cats.find(k => k.id === c)?.name ?? "")].join(" "));
 const text = new Map(items.map(g => [g.id, wordsOf(g)]));
-catsEl.innerHTML = [{ slug: "", name: "All" }, ...cats].map(c => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}</a>`).join("");
+const catLink = (c: { slug: string; name: string }) => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}<small></small></a>`;
+catsEl.innerHTML = `<div>${[{ slug: "", name: "All" }, ...cats.filter(c => !c.from)].map(catLink).join("")}</div><div><span>From</span>${cats.filter(c => c.from).map(catLink).join("")}</div>`;
+/** On a phone the list is folded away behind a button that names the category you are in. */
+const catOpen = $("cat-open"), fold = (open: boolean) => { catsEl.classList.toggle("open", open); catOpen.setAttribute("aria-expanded", String(open)); };
+catOpen.onclick = () => fold(!catsEl.classList.contains("open"));
 
 function drawHero() {
   hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : sorted(popular).filter(g => g.big && g.slide !== false).slice(0, 5);
@@ -173,9 +177,9 @@ hero.addEventListener("touchend", e => { const a = swipe, b = e.changedTouches[0
 function filter() {
   const words = plain(qEl.value).split(/\s+/).filter(Boolean); let n = 0;
   for (const g of items) { const ok = g !== top && (!cat || within(g, cat)) && words.every(w => text.get(g.id)!.includes(w)); cards.get(g.id)!.hidden = !ok; if (ok) n++; }
-  for (const a of catsEl.querySelectorAll("a")) { const c = cats.find(k => k.slug === a.dataset.view); a.hidden = !!c && c !== cat && !items.some(g => within(g, c));      // a category without games waits until it has one
+  for (const a of catsEl.querySelectorAll("a")) { const c = cats.find(k => k.slug === a.dataset.view); const k = c ? items.filter(g => within(g, c)).length : items.length; a.lastElementChild!.textContent = String(k); a.hidden = !!c && c !== cat && !k;      // a category without games waits until it has one
     if (a.dataset.view === (cat?.slug ?? "")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-  none.hidden = n > 0; none.textContent = n ? "" : loaded ? "No games match. Try another word or category." : "Loading games…";
+  $("cat-now").textContent = cat?.name ?? "All"; none.hidden = n > 0; none.textContent = n ? "" : loaded ? "No games match. Try another word or category." : "Loading games…";
 }
 let inNew = false;
 const show = () => { if ((cat?.id === "new") !== inNew) { inNew = !inNew; order(); } drawHero(); filter(); };
@@ -198,7 +202,7 @@ document.addEventListener("click", e => {
   if (s) share(s.dataset.share!);
   const f = t.closest<HTMLElement>("[data-fault]"); if (f) openReport(f.dataset.fault!, byId.get(f.dataset.fault!)!.name);
   if (k) { const g = byId.get(k.dataset.talk!)!; openTalk(g.id, g.name, (box, say) => mountStars(box, g.id, say), n => { scores = { ...scores, [g.id]: { ...scoreOf(g.id), comments: n } }; drawScore(g.id); }); }
-  if (v && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cat = cats.find(c => c.slug === v.dataset.view); game = undefined; qEl.value = ""; writeAddress(true); show(); }
+  if (v && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cat = cats.find(c => c.slug === v.dataset.view); game = undefined; qEl.value = ""; writeAddress(true); show(); if (catsEl.classList.contains("open")) { fold(false); catOpen.focus({ preventScroll: true }); } }
 });
 qEl.addEventListener("input", () => { writeAddress(false); show(); });
 sortEl.addEventListener("change", order);
@@ -214,7 +218,6 @@ fetch("/api/games").then(r => r.json()).then((list: Extra[]) => {
   loaded = true; newest = new Set(items.filter(g => g.at).sort((a, b) => b.at! - a.at!).slice(0, NEWEST));
   if (again) { slides = []; if (game) readAddress(); } if (later && !cat) readAddress(); if (list.length && (!touched || later || again || cat?.id === "new")) { order(); show(); } else filter();
 }).catch(() => { loaded = true; show(); /* our own list still works */ });
-catsEl.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 
 /* ---------- people here now, all visitors, and their countries. "–" until the database is connected ---------- */
 const names = "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;

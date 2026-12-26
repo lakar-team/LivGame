@@ -49,7 +49,7 @@ Pictures for shared links are `public/og/<page>.jpg` (1200x630), used by the `og
 
 ### Sharing
 
-Every game has its own address, `/g/<slug>/`, and every category too, `/c/<slug>/`. "New" is not picked by anyone: it is always the ten games added last. They show the main page with that game or category first, and carry their own title, text and picture for Threads, WhatsApp and so on. `src/lobby/pages.ts` lists them and `vite.config.ts` builds one page for each. The pictures are `public/og/*.jpg`: after adding or renaming a game or category, run `node tools/share-pictures.cjs` (needs Playwright). The logo is `public/logo.svg` and the icon `public/icon.svg`; run the same tool after changing them. A missing picture gives a build warning and the arcade's own is used.
+Every game has its own address, `/g/<slug>/`, and every category too, `/c/<slug>/`. "New" is not picked by anyone: it is always the ten games added last. Categories with `"from": true` stand on their own line. On phones the list is folded behind a button. They show the main page with that game or category first, and carry their own title, text and picture for Threads, WhatsApp and so on. `src/lobby/pages.ts` lists them and `vite.config.ts` builds one page for each. The pictures are `public/og/*.jpg`: after adding or renaming a game or category, run `node tools/share-pictures.cjs` (needs Playwright). The logo is `public/logo.svg` and the icon `public/icon.svg`; run the same tool after changing them. A missing picture gives a build warning and the arcade's own is used.
 
 ## Live chat
 
