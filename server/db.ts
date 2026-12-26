@@ -61,11 +61,11 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS faults (vid TEXT NOT NULL, game TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (vid, game)) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS idx_faults_game ON faults (game)",
-  "CREATE TABLE IF NOT EXISTS edits (game TEXT PRIMARY KEY, name TEXT, about TEXT, story TEXT, maker TEXT, link TEXT, cats TEXT, off INTEGER NOT NULL DEFAULT 0, pic TEXT, pic_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS edits (game TEXT PRIMARY KEY, name TEXT, about TEXT, story TEXT, maker TEXT, link TEXT, cats TEXT, off INTEGER NOT NULL DEFAULT 0, pic TEXT, pic_at INTEGER, url TEXT)",
   "CREATE TABLE IF NOT EXISTS kept (k TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID",
 ];
 /** Columns added after a table already existed on the live site. They are also in TABLES, for a new database. */
-const COLUMNS = ["ALTER TABLE added ADD COLUMN role TEXT NOT NULL DEFAULT 'maker'", "ALTER TABLE pics ADD COLUMN at INTEGER NOT NULL DEFAULT 0", "ALTER TABLE games ADD COLUMN trouble TEXT NOT NULL DEFAULT ''"];
+const COLUMNS = ["ALTER TABLE added ADD COLUMN role TEXT NOT NULL DEFAULT 'maker'", "ALTER TABLE pics ADD COLUMN at INTEGER NOT NULL DEFAULT 0", "ALTER TABLE games ADD COLUMN trouble TEXT NOT NULL DEFAULT ''", "ALTER TABLE edits ADD COLUMN url TEXT"];
 /** Run something against the database, first adding whatever tables or columns it turns out to lack. */
 export async function using<T>(db: DB, f: () => Promise<T>): Promise<T> {
   try { return await f(); } catch (e) {
