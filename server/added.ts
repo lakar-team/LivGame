@@ -16,6 +16,8 @@ export const lines = (v: unknown, n: number) => String(v ?? "").split(/\r?\n/).m
 export const STORY = 1000;
 /** Longest picture we keep, and the check for one sent as a data: address: its base64 text, or null when it isn't a JPEG of that size. */
 export const PIC = 140_000;
+/** Pictures are made this small in the browser (public/shrink.js); longer ones are from before that. */
+export const SMALL = 64_000;
 export const jpeg = (v: unknown) => { const p = /^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+={0,2})$/.exec(String(v))?.[1]; return p && p.length <= PIC ? p : null; };
 /** A public https address, or null. Refuses bare numbers (IP addresses), ports, passwords and names that only work inside a network. */
 export function webAddress(v: unknown): URL | null {

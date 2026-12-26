@@ -46,7 +46,7 @@ function load(){var me=++busy;document.querySelectorAll("#days button").forEach(
   if(d.error==="no-database"){say("The database isn’t connected yet. The README section “Visitors, plays and ratings” has the steps.");return}
   if(d.error==="no-key-set"){say("The database is connected, but no STATS_KEY secret is set in Cloudflare yet.");return}
   if(d.error==="wrong-key"){ask(key?"That key isn’t right. Try again.":"Enter your stats key.");return}
-  $("f").hidden=true;$("app").hidden=false;try{localStorage.setItem("lg_key",key)}catch(e){}draw(d);inbox();tab()
+  $("f").hidden=true;$("app").hidden=false;try{localStorage.setItem("lg_key",key)}catch(e){}draw(d);inbox();tab();if(!asked){asked=true;smaller().catch(function(){})}
  }).catch(function(){if(me===busy)say("Couldn’t load the numbers. Check your connection; this page tries again every minute.")})}
 /* the tabs; the address remembers which one is open */
 var TABS=[["numbers","Numbers"],["games","Games"],["visitors","Visitors"],["messages","Messages"]],waiting=0,mails=0,troubled=0;
@@ -70,6 +70,10 @@ function games(){var d=box0,o=$("s-games"),w=d.games.filter(function(g){return g
  var l=el("div","box"),q=el("input","find"),rows=el("div");q.type="search";q.placeholder="Find a game or maker";q.setAttribute("aria-label","Find a game or maker");q.value=find;l.append(el("h2","","Your games ("+all.length+")"),el("p","dim","Press Edit to change a game’s picture, name, maker, description or categories, or to take it down."),q,rows);
  function fill(){var t=find.toLowerCase().trim();paged(rows,"games",12,all.filter(function(g){return(g.name+" "+g.maker).toLowerCase().indexOf(t)>=0}),function(g){return row(g,n(g))});if(!rows.children.length)rows.append(el("p","dim","No game by that name"))}
  q.oninput=function(){find=q.value;at.games=0;editing=null;fill()};fill();o.append(l)}
+/* pictures saved before they were kept small: once per visit to this page, each is loaded, made smaller here and saved again. Nothing left to do means nothing happens. */
+var asked=false;async function smaller(){var h={"x-stats-key":key},d=await fetch("/api/inbox?big",{headers:h,cache:"no-store"}).then(function(r){return r.json()}),L=d.big||[],bad=0,i=0;if(!L.length)return;
+ for(var q of L){say("Making saved pictures smaller: "+(++i)+" of "+L.length+". Keep this page open.");try{var f=await fetch(q.img,{headers:h});if(!f.ok)throw 0;var s=await fetch("/api/inbox",{method:"POST",headers:{"content-type":"application/json","x-stats-key":key},body:JSON.stringify({smaller:q.id,at:q.at,pic:await shrinkPicture(await f.blob())})});if(!s.ok)throw 0}catch(e){bad++}}
+ say(bad?bad+" of "+L.length+" pictures couldn\u2019t be made smaller. They are unchanged, and this page tries again next time.":"Done. "+L.length+(L.length===1?" saved picture is":" saved pictures are")+" smaller now.");inbox()}
 function face(g,into){function put(u){var m=new Image();m.loading="lazy";m.alt="";m.src=u;into.prepend(m)}if(g.img&&g.state!=="live")fetch(g.img,{headers:{"x-stats-key":key}}).then(function(q){return q.blob()}).then(function(q){if(!into.querySelector("img"))put(URL.createObjectURL(q))}).catch(function(){});else if(g.img||g.share)put(g.img||g.share);else into.append(el("span","","No picture"))}
 function row(g,n){var f=el("div"),r=el("div","g"+(g.state==="off"?" off":"")),p=el("div","th"),t=el("div"),b=el("button","","Edit");b.type="button";face(g,p);b.setAttribute("aria-label","Edit "+g.name);
  t.append(el("b","",g.name),el("p","dim",[g.maker&&"by "+g.maker,num(n.allTime)+(n.allTime===1?" player":" players"),n.votes?(n.stars/n.votes).toFixed(1)+" ★ ("+n.votes+")":"no ratings",g.cats?"":"no category yet",g.state==="off"?"taken down":""].filter(Boolean).join(" · ")));if(n.votes){var u=el("button","","Ratings");u.type="button";u.setAttribute("aria-label","How "+g.name+" was rated");u.onclick=function(){raters(g,u)};var c=el("div","days");c.append(u,b);r.append(p,t,c)}else r.append(p,t,b);f.append(r);

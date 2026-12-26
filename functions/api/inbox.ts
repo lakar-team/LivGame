@@ -1,15 +1,21 @@
 // The owner's inbox on /stats/: games people added and messages. Needs the header "x-stats-key".
 // GET  /api/inbox: { games, ours, messages, cats, faults }; "ours" are the games in the code, with the owner's changes
+// GET  /api/inbox?big: { big }, stored pictures from before they were kept small
+// POST /api/inbox { smaller: "12" or "x-hot-keys", at, pic } swaps such a picture for the same one made smaller
 // POST /api/inbox { fixed: "x-hot-keys" or "u-12" } clears the reports of a game
 // POST /api/inbox { game: ID, state: "live" | "off", name, about, story, maker, link, cats, pic } or { game: ID, remove: true } or { message: ID } (deletes it)
 import { fresh, isGame, isOwner, json, now, read, using, type Ctx } from "../../server/db";
 import { retrouble } from "./fault";
 import cats from "../../src/lobby/cats.json";
 import { EDIT, our, ours, pictureOf, type Edit } from "../../server/ours";
-import { CATS, PIC, STORY, jpeg, line, lines, picture, slugFor, webAddress, type Added } from "../../server/added";
+import { CATS, PIC, SMALL, STORY, jpeg, line, lines, picture, slugFor, webAddress, type Added } from "../../server/added";
 
 export const onRequestGet = async ({ request, env }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
+  if (new URL(request.url).searchParams.has("big")) return using(db, async () => {
+    const r = await db.prepare("SELECT CAST(id AS TEXT) AS id, at FROM pics WHERE LENGTH(data) > ?1 UNION ALL SELECT game, COALESCE(pic_at, 0) FROM edits WHERE LENGTH(pic) > ?1").bind(SMALL).all<{ id: string; at: number }>();
+    return json({ big: r.results.map(p => ({ ...p, img: picture(p.id, p.at) })) });
+  });
   return using(db, async () => {
     const [games, messages, edits, faults] = await Promise.all([
       db.prepare("SELECT id, url, name, about, story, maker, link, cats, contact, role, at, state, (SELECT p.at FROM pics p WHERE p.id = a.id) AS pic FROM added a ORDER BY state = 'new' DESC, id DESC LIMIT 200").all<Added & { pic: number | null }>(),
@@ -23,6 +29,12 @@ export const onRequestGet = async ({ request, env }: Ctx) => {
 export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
   const b = await read(request, PIC + 8000); if (!b) return json({ error: "bad" }, 400);
+  if (typeof b.smaller === "string") return using(db, async () => {
+    const pic = jpeg(b.pic), id = String(b.smaller), at = Number(b.at); if (!pic || pic.length > SMALL || !Number.isInteger(at)) return json({ error: "picture" }, 400);
+    // only while it is still the picture that was made smaller, and only if this one really is smaller
+    await db.prepare(our(id) ? "UPDATE edits SET pic = ?2, pic_at = ?3 WHERE game = ?1 AND COALESCE(pic_at, 0) = ?4 AND LENGTH(pic) > LENGTH(?2)" : "UPDATE pics SET data = ?2, at = ?3 WHERE id = CAST(?1 AS INTEGER) AND at = ?4 AND LENGTH(data) > LENGTH(?2)").bind(id, pic, now(), at).run();
+    waitUntil(fresh(request, "/api/games", db)); return json({ ok: true });
+  });
   if (isGame(String(b.fixed))) return using(db, async () => { await db.batch([db.prepare("DELETE FROM faults WHERE game = ?").bind(String(b.fixed)), retrouble(db, String(b.fixed))]); waitUntil(fresh(request, "/api/scores", db)); return json({ ok: true }); });
   const id = Number(b.game ?? b.message), own = typeof b.game === "string" ? our(b.game) : undefined; if (!own && !Number.isInteger(id)) return json({ error: "bad" }, 400);
   return using(db, async () => {
