@@ -39,7 +39,7 @@ const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href:
 function change(e: Extra) {
   const g = byId.get(e.id); if (!g) return; const old = cards.get(e.id)!;
   if (e.off) { items.splice(items.indexOf(g), 1); byId.delete(e.id); text.delete(e.id); cards.delete(e.id); old.remove(); return; }
-  const { by } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (e.by) g.by = by; if (e.pic) g.img = g.big = kept(e.pic);
+  const { by, host } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (g.away) Object.assign(g, { href: e.url, host }); if (e.by) g.by = by; if (e.pic) g.img = g.big = kept(e.pic);
   old.insertAdjacentHTML("afterend", card(g)); cards.set(e.id, old.nextElementSibling as HTMLElement); old.remove(); text.set(e.id, wordsOf(g)); drawScore(e.id);
 }
 

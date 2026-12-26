@@ -2,7 +2,7 @@
 // GET  /api/add (header "x-vid"): the games this browser added and where they stand.
 import { isVid, json, now, read, using, type Ctx } from "../../server/db";
 import { PIC, jpeg, CATS, STORY, line, lines, same, slugFor, webAddress, type Added } from "../../server/added";
-import found from "../../src/lobby/found.json";
+import { taken } from "../../server/ours";
 
 const PER_HOUR = 10, WAITING = 200;
 export const onRequestGet = async ({ request, env }: Ctx) => {
@@ -19,10 +19,10 @@ export const onRequestPost = async ({ request, env }: Ctx) => {
   if (role !== "maker" && role !== "finder") return json({ error: "bad" }, 400);
   if (name.length < 2 || about.length < 10 || maker.length < 2) return json({ error: "missing" }, 400);
   const pic = b.pic ? jpeg(b.pic) : null; if (b.pic && !pic) return json({ error: "picture" }, 400);
-  const key = same(url.href); if (found.some(f => !(f as { off?: boolean }).off && same(f.play) === key)) return json({ error: "already" }, 409);
+  const key = same(url.href);
   return using(db, async () => {
-    const n = await db.prepare("SELECT (SELECT COUNT(*) FROM added WHERE key = ?1 AND state <> 'off') AS dup, (SELECT COUNT(*) FROM added WHERE vid = ?2 AND at > ?3) AS mine, (SELECT COUNT(*) FROM added WHERE state = 'new') AS waiting").bind(key, vid, t - 3600).first<{ dup: number; mine: number; waiting: number }>();
-    if (n?.dup) return json({ error: "already" }, 409); if (n && n.waiting >= WAITING) return json({ error: "full" }, 429); if (n && n.mine >= PER_HOUR) return json({ error: "enough" }, 429);
+    const n = await db.prepare("SELECT (SELECT COUNT(*) FROM added WHERE vid = ?1 AND at > ?2) AS mine, (SELECT COUNT(*) FROM added WHERE state = 'new') AS waiting").bind(vid, t - 3600).first<{ mine: number; waiting: number }>();
+    if (await taken(db, url.href)) return json({ error: "already" }, 409); if (n && n.waiting >= WAITING) return json({ error: "full" }, 429); if (n && n.mine >= PER_HOUR) return json({ error: "enough" }, 429);
     const g = await db.prepare("INSERT INTO added (url, key, name, about, story, maker, link, cats, contact, role, vid, at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new') RETURNING id").bind(url.href, key, name, about, story, maker, link?.href ?? "", kinds.join(","), contact, role, vid, t).first<{ id: number }>();
     if (pic && g) await db.prepare("INSERT INTO pics (id, data, at) VALUES (?, ?, ?)").bind(g.id, pic, t).run();
     return json({ ok: true });
