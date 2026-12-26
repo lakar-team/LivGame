@@ -1,0 +1,15 @@
+# The live connection of livgame.pages.dev: people here now, and the chat. Deployed by Cloudflare from this folder ("chat") whenever main changes.
+# It has no address of its own. The site reaches it through the binding CHAT, so everything passes our own checks first.
+name = "livgame-chat"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
