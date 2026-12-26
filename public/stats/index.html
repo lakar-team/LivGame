@@ -135,5 +135,7 @@ function columns(D){var NS="http://www.w3.org/2000/svg",W=Math.max(320,Math.min(
   if((D.length-1-i)%every===0)a("text",{x:Math.min(cx,W-20),y:H-6,"text-anchor":"middle"},dayName(r.day));if(i===peak&&max)a("text",{x:cx,y:yy-6,"text-anchor":"middle",style:"fill:#f3f3f6"},num(max));
   var hit=a("rect",{x:L+bw*i,y:0,width:bw,height:H-B,fill:"transparent"});hit.onpointermove=function(e){var p=$("tip");p.textContent="";p.append(el("b","",num(r.n)),dayName(r.day));p.hidden=false;p.style.left=Math.max(6,Math.min(innerWidth-p.offsetWidth-6,e.clientX+12))+"px";p.style.top=e.clientY-44+"px"}});
  s.onpointerleave=function(){$("tip").hidden=true};return s}
-$("f").onsubmit=function(e){e.preventDefault();key=$("k").value.trim();load()};load();setInterval(function(){if(!document.hidden&&$("f").hidden)load()},60000);
+$("f").onsubmit=function(e){e.preventDefault();key=$("k").value.trim();load()};load();
+/* every minute only "Here now", from the shared public numbers; everything else reads the whole history, so that waits 15 minutes */
+var ticks=0;setInterval(function(){if(document.hidden||!$("f").hidden||!d0)return;if(++ticks%15===0){load();return}fetch("/api/stats").then(function(r){return r.json()}).then(function(s){var b=document.querySelector(".tile b");if(b&&s.live)b.textContent=num(s.live.total)}).catch(function(){})},60000);
 </script></body></html>
