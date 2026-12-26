@@ -8,8 +8,7 @@ const button = (cls: string, text: string, act: () => void) => { const b = el("b
 const keep = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k) ?? ""; localStorage.setItem(k, v); } catch { /* private window */ } return ""; };
 const ago = (at: number) => { const s = Date.now() / 1000 - at; return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`; };
 
-/** `online` gets the number of people here whenever it changes, or null when the connection is lost. */
-export function startChat(online: (n: number | null) => void) {
+export function startChat() {
   const LG = window.LG; if (!LG || !("WebSocket" in window)) return;
   let ws: WebSocket | undefined, wait = 5000, you = "", on = false, here = 0, open = false, list: Msg[] = [], tapped = 0, sent = false, beat = 0;
   const hidden = new Set(keep("lg_hide").split(",").filter(Boolean)), told = new Set(keep("lg_told").split(",").filter(Boolean));      // people hidden here, and messages reported from here
@@ -66,7 +65,7 @@ export function startChat(online: (n: number | null) => void) {
   const unread = () => { const last = Number(keep("lg_chat")) || 0; return seen().filter(m => m.id > last && m.who !== you); };
   function draw(down = false) {
     root.hidden = !on; const l = seen(), last = Number(keep("lg_chat")) || 0, fresh = unread().length; if (peeked && (open || !l.some(m => m.id === peeked))) peekOff(); count.textContent = `${here} online`;
-    pill.hidden = open; box.hidden = !open; pill.classList.toggle("lc-new", fresh > 0); pill.replaceChildren(el("span", "lc-dot"), fresh ? `${fresh > 9 ? "9+" : fresh} new message${fresh > 1 ? "s" : ""}` : `${here} online · Chat`); pill.setAttribute("aria-label", `Open chat, ${here} online${fresh ? `, ${fresh} new` : ""}`);
+    pill.hidden = open; box.hidden = !open; pill.classList.toggle("lc-new", fresh > 0); pill.replaceChildren(el("span", "lc-dot"), `${here} online · ${fresh ? `${fresh > 9 ? "9+" : fresh} new` : "Chat"}`); pill.setAttribute("aria-label", `Open chat, ${here} online${fresh ? `, ${fresh} new` : ""}`);
     if (!open) return; const low = down || !rows.childElementCount || rows.scrollHeight - rows.scrollTop - rows.clientHeight < 40;
     const held = rows.contains(document.activeElement) && document.activeElement !== rows, on1 = (document.activeElement as HTMLElement).dataset.of ?? String(tapped);
     rows.replaceChildren(...(l.length ? l.map(row) : [el("p", "lc-none", "No messages yet. Say hello! Messages disappear after a day.")])); if (held) (rows.querySelector<HTMLElement>(`[data-of="${on1}"]`) ?? rows).focus({ preventScroll: true }); if (low) rows.scrollTop = rows.scrollHeight;      // drawing again must not lose the keyboard's place
@@ -78,8 +77,8 @@ export function startChat(online: (n: number | null) => void) {
   const lift = () => { const v = window.visualViewport!; root.style.setProperty("--up", `${Math.max(0, innerHeight - v.height - v.offsetTop)}px`); root.style.setProperty("--tall", `${v.height}px`); }; window.visualViewport?.addEventListener("resize", lift); window.visualViewport?.addEventListener("scroll", lift);
 
   function got(d: In) {
-    if (d.t === "hello") { you = d.you!; on = d.on!; here = d.online!; list = d.list!; wait = 5000; whoName.textContent = nick || `Guest ${you.slice(0, 4)}`; draw(true); peek(); online(here); }
-    else if (d.t === "online") { here = d.n!; draw(); online(here); }
+    if (d.t === "hello") { you = d.you!; on = d.on!; here = d.online!; list = d.list!; wait = 5000; whoName.textContent = nick || `Guest ${you.slice(0, 4)}`; draw(true); peek(); }
+    else if (d.t === "online") { here = d.n!; draw(); }
     else if (d.t === "msg") { list = [...list.filter(m => m.id !== d.m!.id), d.m!].slice(-80); draw(d.m!.who === you); if (d.m!.who !== you && seen().includes(d.m!)) { if (document.hidden) { away++; title(); } peek(); } }
     else if (d.t === "gone") { list = list.filter(m => m.id !== d.id); draw(); }
     else if (d.t === "open") { on = d.on!; list = d.list ?? []; if (!on) open = false; draw(); }
@@ -89,7 +88,7 @@ export function startChat(online: (n: number | null) => void) {
   function connect() {
     if (ws && ws.readyState < 2) return; const quiet = keep("lg_off") === "1" ? "&quiet=1" : "", w = ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/chat?vid=${LG!.vid}${quiet}`);
     w.onmessage = e => { if (e.data !== "pong") try { got(JSON.parse(e.data as string)); } catch { /* not for us */ } };
-    w.onclose = () => { if (w !== ws) return; clearInterval(beat); online(null); if (!open) root.hidden = true; if (!document.hidden) setTimeout(connect, wait + Math.random() * 3000); wait = Math.min(wait * 2, 600000); };      // slower each time, so a full room is left in peace
+    w.onclose = () => { if (w !== ws) return; clearInterval(beat); if (!open) root.hidden = true; if (!document.hidden) setTimeout(connect, wait + Math.random() * 3000); wait = Math.min(wait * 2, 600000); };      // slower each time, so a full room is left in peace
     clearInterval(beat); beat = window.setInterval(() => { if (w.readyState === 1) w.send("ping"); if (open && !document.hidden && !tapped) draw(); }, 60000);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (away) { away = 0; title(); } peek(); } if (!document.hidden && (!ws || ws.readyState > 1)) { wait = 5000; connect(); } });

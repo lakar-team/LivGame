@@ -219,16 +219,13 @@ fetch("/api/games").then(r => r.json()).then((list: Extra[]) => {
   if (again) { slides = []; if (game) readAddress(); } if (later && !cat) readAddress(); if (list.length && (!touched || later || again || cat?.id === "new")) { order(); show(); } else filter();
 }).catch(() => { loaded = true; show(); /* our own list still works */ });
 
-/* ---------- people here now, all visitors, and their countries. "–" until the database is connected ---------- */
+/* ---------- all visitors, and their countries. "–" until the database is connected ---------- */
 const names = "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 const countryName = (c: string) => { if (c === "XX") return "elsewhere"; try { return names?.of(c) ?? c; } catch { return c; } };
-let near: number | null = null, playing = 0;      // people on this page from the live connection, and people inside our own games from the counter
-const drawNow = () => { if (near !== null) $("n-now").textContent = (near + playing).toLocaleString("en"); };
 async function refreshLive() {
   try {
     const d = await fetch("/api/stats", { cache: "no-store" }).then(r => r.json()) as { live: { total: number; games: Record<string, number> } | null; visitors?: { total: number; countries: { country: string; n: number }[] }; games?: Record<string, Score> };
     if (!d.live) return;
-    playing = Object.entries(d.live.games).reduce((a, [k, n]) => a + (k === "lobby" ? 0 : n), 0); if (near === null) $("n-now").textContent = d.live.total.toLocaleString("en"); else drawNow();
     if (d.visitors) {
       $("n-total").textContent = d.visitors.total.toLocaleString("en"); const all = d.visitors.countries, list = [...all.filter(c => c.country !== "XX"), ...all.filter(c => c.country === "XX")], from = (n: number) => { const top = list.slice(0, n), rest = d.visitors!.total - top.reduce((a, c) => a + c.n, 0); return top.map(c => `${countryName(c.country)} ${c.n.toLocaleString("en")}`).join(", ") + (rest > 0 ? `, other countries ${rest.toLocaleString("en")}` : ""); };
 if (list.length) { $("top3").textContent = `: ${from(3)}`; $("where").textContent = `Visitors so far: ${from(30)}.`; }
@@ -242,4 +239,4 @@ if (list.length) { $("top3").textContent = `: ${from(3)}`; $("where").textConten
 }
 addEventListener("DOMContentLoaded", refreshLive);      // after hub.js, which draws the stars
 setInterval(() => { if (!document.hidden) refreshLive(); }, 180000);
-addEventListener("DOMContentLoaded", () => startChat(n => { near = n; drawNow(); }));
+addEventListener("DOMContentLoaded", startChat);
