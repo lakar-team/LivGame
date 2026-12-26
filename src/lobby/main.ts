@@ -102,10 +102,11 @@ const luck = (id: string) => { let h = Math.floor(Date.now() / 864e5) | 0; for (
 /** Popular = how many people opened it lately (fading over days) + how well it is rated.
     A game few have tried yet also gets a head start from the likes on its maker's post and a little daily luck, so newcomers are seen too. */
 const popular = (g: Item) => { const s = scoreOf(g.id), untried = 20 / (20 + s.players); return Math.log(1 + (s.heat ?? 0)) + 1.2 * (rank(g.id) - 3.5) + untried * (1.5 * Math.log(1 + g.likes) / Math.log(10000) + 0.6 * luck(g.id)) + (g.at ? Math.max(0, 1 - (Date.now() / 1000 - g.at) / (7 * 86400)) : 0); };      // an added game gets a lift that fades over its first week
+let wasNew = false, lent = false;
 const sorted = (key: (g: Item) => number) => { const k = new Map(items.map(g => [g, key(g)])); return [...items].sort((a, b) => k.get(b)! - k.get(a)!); };
 function order() {
-  const newest = cat?.id === "new"; sortEl.options[0].textContent = newest ? "Newest" : "Popular";
-  grid.append(...sorted(newest && !sortEl.value ? g => g.at ?? 0 : sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
+  const inNew = cat?.id === "new"; if (inNew !== wasNew) { if (inNew && !sortEl.value) { sortEl.value = "latest"; lent = true; } else if (!inNew && lent) { sortEl.value = ""; lent = false; } wasNew = inNew; }      // "New" starts with the latest first, and leaving it brings back the order from before
+  grid.append(...sorted(sortEl.value === "latest" ? g => g.at ?? 0 : sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
 }
 
 /* ---------- addresses: / everything, /g/<slug>/ one game first, /c/<slug>/ one category, and ?q= a search ---------- */
@@ -205,7 +206,7 @@ document.addEventListener("click", e => {
   if (v && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cat = cats.find(c => c.slug === v.dataset.view); game = undefined; qEl.value = ""; writeAddress(true); show(); if (catsEl.classList.contains("open")) { fold(false); catOpen.focus({ preventScroll: true }); } }
 });
 qEl.addEventListener("input", () => { writeAddress(false); show(); });
-sortEl.addEventListener("change", order);
+sortEl.addEventListener("change", () => { lent = false; order(); });
 addEventListener("popstate", () => { readAddress(); show(); });
 addEventListener("pageshow", e => { if (e.persisted) drawAll(); });      // back from one of our own games
 
