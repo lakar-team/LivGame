@@ -1,0 +1,33 @@
+# Once a day, if games or pictures were approved since the last time: saves the list in pictures.txt. That push makes Cloudflare publish the site,
+# and the build then saves the new pictures as plain files, which are free (see "saved-pictures" in vite.config.ts). Nothing new means no publish.
+name: Save new pictures
+on:
+  schedule:
+    - cron: "23 20 * * *" # 04:23 in Malaysia
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pictures.yml]
+permissions:
+  contents: write
+concurrency: pictures
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the pictures on the live site
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --max-time 30 https://livgame.pages.dev/api/games -o "$RUNNER_TEMP/games.json"
+          jq -r '.[] | select(.off | not) | .pic | select(test("^/api/pic/[a-z0-9-]+([?]v=[0-9]+)?$"))' "$RUNNER_TEMP/games.json" | LC_ALL=C sort > "$RUNNER_TEMP/list"
+          test -s "$RUNNER_TEMP/list" # an empty answer means trouble, not that every picture is gone
+          cp "$RUNNER_TEMP/list" pictures.txt
+      - name: Publish if something is new
+        run: |
+          set -euo pipefail
+          git add pictures.txt
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "New game pictures"
+          git push
