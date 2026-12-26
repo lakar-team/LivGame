@@ -1,0 +1,3 @@
+# Saved pictures of added games never change: a new picture gets a new name.
+/pics/*
+  Cache-Control: public, max-age=2592000

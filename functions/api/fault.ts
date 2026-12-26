@@ -17,6 +17,6 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
       kind ? db.prepare("INSERT INTO faults (vid, game, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT (vid, game) DO UPDATE SET kind = excluded.kind, at = excluded.at").bind(vid, game, kind, t) : db.prepare("DELETE FROM faults WHERE vid = ? AND game = ?").bind(vid, game),
       retrouble(db, game),
     ]);
-    waitUntil(fresh(request, "/api/scores")); return json({ ok: true });
+    waitUntil(fresh(request, "/api/scores", db)); return json({ ok: true });
   });
 };

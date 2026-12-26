@@ -3,6 +3,7 @@
 import { openTalk } from "./comments";
 import { openReport } from "./report";
 import { startChat } from "./chat";
+import { kept } from "./kept";
 import found from "./found.json";
 import cats from "./cats.json";
 import { ORIGIN, slugOf } from "./pages";
@@ -32,13 +33,13 @@ const items: Item[] = [
 const byId = new Map(items.map(g => [g.id, g]));
 /** Games people added through /add/, from the database once the owner has let them in. */
 interface Extra { id: string; slug: string; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string[]; at: number; pic: string; edit?: boolean; by?: boolean; off?: boolean }
-const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
+const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: kept(e.pic) || undefined, big: kept(e.pic) || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
 
 /** The owner changed one of our own games on /stats/: show it that way, or leave it out. */
 function change(e: Extra) {
   const g = byId.get(e.id); if (!g) return; const old = cards.get(e.id)!;
   if (e.off) { items.splice(items.indexOf(g), 1); byId.delete(e.id); text.delete(e.id); cards.delete(e.id); old.remove(); return; }
-  const { by } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (e.by) g.by = by; if (e.pic) g.img = g.big = e.pic;
+  const { by } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (e.by) g.by = by; if (e.pic) g.img = g.big = kept(e.pic);
   old.insertAdjacentHTML("afterend", card(g)); cards.set(e.id, old.nextElementSibling as HTMLElement); old.remove(); text.set(e.id, wordsOf(g)); drawScore(e.id);
 }
 
@@ -102,10 +103,11 @@ const luck = (id: string) => { let h = Math.floor(Date.now() / 864e5) | 0; for (
 /** Popular = how many people opened it lately (fading over days) + how well it is rated.
     A game few have tried yet also gets a head start from the likes on its maker's post and a little daily luck, so newcomers are seen too. */
 const popular = (g: Item) => { const s = scoreOf(g.id), untried = 20 / (20 + s.players); return Math.log(1 + (s.heat ?? 0)) + 1.2 * (rank(g.id) - 3.5) + untried * (1.5 * Math.log(1 + g.likes) / Math.log(10000) + 0.6 * luck(g.id)) + (g.at ? Math.max(0, 1 - (Date.now() / 1000 - g.at) / (7 * 86400)) : 0); };      // an added game gets a lift that fades over its first week
+let wasNew = false, lent = false;
 const sorted = (key: (g: Item) => number) => { const k = new Map(items.map(g => [g, key(g)])); return [...items].sort((a, b) => k.get(b)! - k.get(a)!); };
 function order() {
-  const newest = cat?.id === "new"; sortEl.options[0].textContent = newest ? "Newest" : "Popular";
-  grid.append(...sorted(newest && !sortEl.value ? g => g.at ?? 0 : sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
+  const inNew = cat?.id === "new"; if (inNew !== wasNew) { if (inNew && !sortEl.value) { sortEl.value = "latest"; lent = true; } else if (!inNew && lent) { sortEl.value = ""; lent = false; } wasNew = inNew; }      // "New" starts with the latest first, and leaving it brings back the order from before
+  grid.append(...sorted(sortEl.value === "latest" ? g => g.at ?? 0 : sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
 }
 
 /* ---------- addresses: / everything, /g/<slug>/ one game first, /c/<slug>/ one category, and ?q= a search ---------- */
@@ -205,7 +207,7 @@ document.addEventListener("click", e => {
   if (v && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cat = cats.find(c => c.slug === v.dataset.view); game = undefined; qEl.value = ""; writeAddress(true); show(); if (catsEl.classList.contains("open")) { fold(false); catOpen.focus({ preventScroll: true }); } }
 });
 qEl.addEventListener("input", () => { writeAddress(false); show(); });
-sortEl.addEventListener("change", order);
+sortEl.addEventListener("change", () => { lent = false; order(); });
 addEventListener("popstate", () => { readAddress(); show(); });
 addEventListener("pageshow", e => { if (e.persisted) drawAll(); });      // back from one of our own games
 
@@ -238,5 +240,5 @@ if (list.length) { $("top3").textContent = `: ${from(3)}`; $("where").textConten
   } catch { /* offline or no backend: leave the dashes */ }
 }
 addEventListener("DOMContentLoaded", refreshLive);      // after hub.js, which draws the stars
-setInterval(() => { if (!document.hidden) refreshLive(); }, 180000);
+setInterval(() => { if (!document.hidden) refreshLive(); }, 600000);
 addEventListener("DOMContentLoaded", startChat);

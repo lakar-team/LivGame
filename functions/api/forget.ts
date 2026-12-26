@@ -15,6 +15,6 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
       const days = (await db.prepare("SELECT day, COUNT(*) AS n FROM visits WHERE game = ? GROUP BY day").bind(g).all<{ day: string; n: number }>()).results;
       await db.prepare("UPDATE games SET heat = ? WHERE game = ?").bind(days.reduce((a, d) => a + d.n * heatNow(Date.parse(d.day + "T12:00:00Z") / 1000), 0), g).run();
     }
-    waitUntil(fresh(request, "/api/scores")); return json({ ok: true });
+    waitUntil(fresh(request, "/api/scores", db)); return json({ ok: true });
   });
 };

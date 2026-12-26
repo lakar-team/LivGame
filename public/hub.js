@@ -35,17 +35,24 @@
   // Games opened in this browser, so the main page can offer their stars.
   function played() { try { return JSON.parse(localStorage.getItem("lg_played") || "[]"); } catch (e) { return []; } }
   function remember(id) { try { var p = played(); if (p.indexOf(id) < 0) localStorage.setItem("lg_played", JSON.stringify(p.concat(id))); } catch (e) {} }
-  function ping(kind, id) {
+  function ping(kind, id, secs) {
     if (off) return Promise.resolve();
     if (location.protocol === "https:" && (navigator.webdriver || /bot|crawl|spider|headless|preview|lighthouse/i.test(navigator.userAgent))) return Promise.resolve();      // test browsers and search engines are not visitors
     if (kind === "start" && (id || isGame)) remember(id || game);
     var from = "";
     if (kind === "start") { try { from = new URLSearchParams(location.search).get("ref") || document.referrer || ""; } catch (e) {} }
-    try { return post("/api/ping", { vid: vid, game: id || game, kind: kind, from: from.slice(0, 200) }).catch(function () {}); } catch (e) { return Promise.resolve(); }
+    try { return post("/api/ping", { vid: vid, game: id || game, kind: kind, from: from.slice(0, 200), secs: secs }).catch(function () {}); } catch (e) { return Promise.resolve(); }
   }
   var started = ping("start");
-  setInterval(function () { if (!document.hidden) ping("beat"); }, 180000);      // the same as BEAT in server/db.ts
-  document.addEventListener("visibilitychange", function () { ping(document.hidden ? "beat" : "back"); });
+  // Time on screen is added up here and sent every 5 minutes and on leaving, so switching tabs back and forth costs no messages.
+  var BEAT = 300, since = document.hidden ? 0 : Date.now(), left = 0, owed = 0;      // BEAT is the same as in server/db.ts
+  function tally() { var t = Date.now(); if (since) owed += Math.min(Math.max(t - since, 0) / 1000, BEAT + 30); since = document.hidden ? 0 : t; }
+  function send(least) { tally(); if (owed >= least) { ping("beat", "", Math.round(owed)); owed = 0; } }
+  setInterval(function () { if (!document.hidden) send(1); }, BEAT * 1000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { left = Date.now(); send(10); return; }
+    tally(); if (left && Date.now() - left >= 1800000) ping("back");      // half an hour away: a new visit (TRIP in server/db.ts)
+  });
 
   /* ---------- ratings: one per browser and game, kept here too so the stars show what you gave ---------- */
   var mine = {};
