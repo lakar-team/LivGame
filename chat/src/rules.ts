@@ -23,4 +23,4 @@ export function rude(s: string) {
 /** Why a message can't be posted, or null when it can. */
 export const refuse = (s: string): "link" | "contact" | "rude" | null => LINK.test(s) ? "link" : CONTACT.test(s) || phone(s) ? "contact" : rude(s) ? "rude" : null;
 /** A nickname: letters, numbers and spaces. Nobody can pose as the people who run the site. */
-export function nickname(v: unknown, host: boolean) { const n = tidy(v, 40).replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 16); return !n || refuse(n) || (!host && /livgame|admin|moderator|\bmod\b|owner|official|staff/i.test(n)) ? "" : n; }
+export function nickname(v: unknown) { const n = tidy(v, 40).replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 16); return !n || refuse(n) || /livgame|admin|moderator|\bmod\b|owner|official|staff/i.test(n) ? "" : n; }

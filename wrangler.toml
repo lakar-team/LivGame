@@ -9,3 +9,9 @@ compatibility_date = "2026-01-01"
 binding = "DB"
 database_name = "livgame-stats"
 database_id = "267b1569-eb9d-4a86-a7aa-866f2f222d3a"
+
+# The live chat room, a separate project in chat/. Only the live site has it.
+[[env.production.durable_objects.bindings]]
+name = "CHAT"
+class_name = "Room"
+script_name = "livgame-chat"
