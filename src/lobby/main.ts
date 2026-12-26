@@ -132,7 +132,7 @@ const wordsOf = (g: Item) => plain([g.name, g.description, g.words, ...g.tags, .
 const text = new Map(items.map(g => [g.id, wordsOf(g)]));
 const catLink = (c: { slug: string; name: string }) => `<a href="${c.slug ? `/c/${c.slug}/` : "/"}" data-view="${c.slug}">${esc(c.name)}<small></small></a>`;
 catsEl.innerHTML = `<div>${[{ slug: "", name: "All" }, ...cats.filter(c => !c.from)].map(catLink).join("")}</div><div><span>From</span>${cats.filter(c => c.from).map(catLink).join("")}</div>`;
-/** On a phone the list is folded away behind a button that names the category you are in. */
+/** The list is folded away behind a button that names the category you are in. */
 const catOpen = $("cat-open"), fold = (open: boolean) => { catsEl.classList.toggle("open", open); catOpen.setAttribute("aria-expanded", String(open)); };
 catOpen.onclick = () => fold(!catsEl.classList.contains("open"));
 
