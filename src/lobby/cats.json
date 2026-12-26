@@ -9,6 +9,8 @@
   {"id": "quick", "slug": "quick", "name": "Quick play", "title": "Quick games"},
   {"id": "friends", "slug": "friends", "name": "With friends", "title": "Games to play with friends"},
   {"id": "my", "slug": "malaysia", "name": "Malaysia", "title": "Malaysian games"},
+  {"id": "id", "slug": "indonesia", "name": "Indonesia", "title": "Indonesian games"},
+  {"id": "jp", "slug": "japan", "name": "Japan", "title": "Japanese games"},
   {"id": "other", "slug": "other", "name": "Other", "title": "Other games"},
   {"id": "here", "slug": "made-here", "name": "Made here", "title": "Games made here"}
 ]
