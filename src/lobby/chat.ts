@@ -65,7 +65,7 @@ export function startChat() {
   const unread = () => { const last = Number(keep("lg_chat")) || 0; return seen().filter(m => m.id > last && m.who !== you); };
   function draw(down = false) {
     root.hidden = !on; const l = seen(), last = Number(keep("lg_chat")) || 0, fresh = unread().length; if (peeked && (open || !l.some(m => m.id === peeked))) peekOff(); count.textContent = `${here} online`;
-    pill.hidden = open; box.hidden = !open; pill.classList.toggle("lc-new", fresh > 0); pill.replaceChildren(el("span", "lc-dot"), fresh ? `${fresh > 9 ? "9+" : fresh} new message${fresh > 1 ? "s" : ""}` : `${here} online · Chat`); pill.setAttribute("aria-label", `Open chat, ${here} online${fresh ? `, ${fresh} new` : ""}`);
+    pill.hidden = open; box.hidden = !open; pill.classList.toggle("lc-new", fresh > 0); pill.replaceChildren(el("span", "lc-dot"), `${here} online · ${fresh ? `${fresh > 9 ? "9+" : fresh} new` : "Chat"}`); pill.setAttribute("aria-label", `Open chat, ${here} online${fresh ? `, ${fresh} new` : ""}`);
     if (!open) return; const low = down || !rows.childElementCount || rows.scrollHeight - rows.scrollTop - rows.clientHeight < 40;
     const held = rows.contains(document.activeElement) && document.activeElement !== rows, on1 = (document.activeElement as HTMLElement).dataset.of ?? String(tapped);
     rows.replaceChildren(...(l.length ? l.map(row) : [el("p", "lc-none", "No messages yet. Say hello! Messages disappear after a day.")])); if (held) (rows.querySelector<HTMLElement>(`[data-of="${on1}"]`) ?? rows).focus({ preventScroll: true }); if (low) rows.scrollTop = rows.scrollHeight;      // drawing again must not lose the keyboard's place
