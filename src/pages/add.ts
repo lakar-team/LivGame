@@ -56,7 +56,7 @@ f.addEventListener("submit", async e => {
   const r: { ok?: boolean; error?: string } = await window.LG!.post("/api/add", { vid: window.LG!.vid, url: v("url"), name: v("name"), about: v("about"), story: v("story"), maker: v("maker"), link: v("link"), cats: chosen(), contact: v("contact"), pic, role, agree: true }).then(r => r.json()).catch(() => ({ error: "offline" }));
   send.disabled = false; if (!r.ok) { say.textContent = WHY[r.error ?? ""] ?? "That didn't send. Check your connection and try again."; return; }
   const done = document.createElement("div"), h = document.createElement("h2"), p = document.createElement("p"), again = document.createElement("a"); done.className = "form"; done.tabIndex = -1;
-  h.textContent = `Thanks! ${v("name")} is in the queue.`; p.className = "lead2"; p.textContent = "We look at every game before it goes up. Come back to this page in the same browser to see when yours is live."; again.href = "/add/"; again.textContent = "Add another game"; done.append(h, p, again); f.replaceWith(done); $("look").hidden = true; done.focus(); mine();
+  h.textContent = `Thanks! ${v("name")} is in the queue.`; p.className = "lead2"; p.textContent = "We look at every game before it goes up. Check the website again soon to see if yours has been approved."; again.href = "/add/"; again.textContent = "Add another game"; done.append(h, p, again); f.replaceWith(done); $("look").hidden = true; done.focus(); mine();
 });
 
 /* ---------- games added from this browser ---------- */
