@@ -46,7 +46,7 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS trips (day TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS players (game TEXT NOT NULL, vid TEXT NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS ratings (game TEXT NOT NULL, vid TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, vid)) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, heat REAL NOT NULL DEFAULT 0) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS games (game TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, heat REAL NOT NULL DEFAULT 0, trouble TEXT NOT NULL DEFAULT '') WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS countries (country TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, game TEXT NOT NULL, vid TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_comments_game ON comments (game, hidden, id)",
@@ -55,10 +55,12 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS added (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL, story TEXT NOT NULL, maker TEXT NOT NULL, link TEXT NOT NULL, cats TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'maker')",
   "CREATE TABLE IF NOT EXISTS pics (id INTEGER PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, contact TEXT NOT NULL, vid TEXT NOT NULL, at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS faults (vid TEXT NOT NULL, game TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (vid, game)) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS idx_faults_game ON faults (game)",
   "CREATE TABLE IF NOT EXISTS edits (game TEXT PRIMARY KEY, name TEXT, about TEXT, story TEXT, maker TEXT, link TEXT, cats TEXT, off INTEGER NOT NULL DEFAULT 0, pic TEXT, pic_at INTEGER)",
 ];
 /** Columns added after a table already existed on the live site. They are also in TABLES, for a new database. */
-const COLUMNS = ["ALTER TABLE added ADD COLUMN role TEXT NOT NULL DEFAULT 'maker'", "ALTER TABLE pics ADD COLUMN at INTEGER NOT NULL DEFAULT 0"];
+const COLUMNS = ["ALTER TABLE added ADD COLUMN role TEXT NOT NULL DEFAULT 'maker'", "ALTER TABLE pics ADD COLUMN at INTEGER NOT NULL DEFAULT 0", "ALTER TABLE games ADD COLUMN trouble TEXT NOT NULL DEFAULT ''"];
 /** Run something against the database, first adding whatever tables or columns it turns out to lack. */
 export async function using<T>(db: DB, f: () => Promise<T>): Promise<T> {
   try { return await f(); } catch (e) {
@@ -77,6 +79,10 @@ export async function shared({ request, waitUntil }: Ctx, path: string, make: ()
     const r = await make(); if (r.ok) waitUntil(Promise.all([cache.put(key, r.clone()), cache.put(spare, lasting(r.clone(), "public, max-age=604800"))])); return r;
   } catch (e) { const old = await cache.match(spare); if (!old) throw e; return lasting(old, "public, max-age=30"); }
 }
+/** Forget a shared answer after a change, so whoever made it sees it. Only in this part of the world; elsewhere it runs out by itself. */
+export const fresh = (request: Request, path: string) => (caches as unknown as { default: Cache }).default.delete(new URL(path, request.url).href);
+/** How long shared answers last: the edge keeps them for five minutes, a browser half a minute. */
+export const SLOW = "public, max-age=30, s-maxage=300";
 /** The owner's key, sent as a header. */
 export function isOwner(request: Request, env: Env) {
   const a = request.headers.get("x-stats-key") ?? "", b = env.STATS_KEY ?? ""; if (!b) return false;

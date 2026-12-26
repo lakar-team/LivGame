@@ -1,7 +1,7 @@
 // GET  /api/comments?game=ID (header "x-vid": the visitor's id): { sum, list }, newest first
 // POST /api/comments { vid, game, kind, name, text }: add one. Shown straight away
 // POST /api/comments { vid, remove: ID } takes back your own; { vid, report: ID } flags someone else's. Three reports hide a comment
-import { isGame, isVid, json, now, read, using, type Ctx, type DB } from "../../server/db";
+import { fresh, isGame, isVid, json, now, read, using, type Ctx, type DB } from "../../server/db";
 
 const KINDS = ["like", "dislike", "idea"], PER_DAY = 5, SITE_PER_DAY = 300, REPORTS = 3, MAX = 300;
 const tidy = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069]/g, " ").replace(/\n{2,}/g, "\n").replace(/ {2,}/g, " ").trim().slice(0, n);
@@ -20,7 +20,7 @@ export const onRequestGet = async ({ request, env }: Ctx) => {
   });
 };
 
-export const onRequestPost = async ({ request, env }: Ctx) => {
+export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503);
   const b = await read(request); if (!b) return json({ error: "bad" }, 400); const vid = String(b.vid ?? ""), t = now(); if (!isVid(vid)) return json({ error: "bad" }, 400);
   return using(db, async () => {
@@ -39,6 +39,7 @@ export const onRequestPost = async ({ request, env }: Ctx) => {
     const n = await db.prepare("SELECT (SELECT COUNT(*) FROM comments WHERE vid = ?1 AND at > ?2) AS mine, (SELECT COUNT(*) FROM comments WHERE id > (SELECT COALESCE(MAX(id), 0) - ?3 FROM comments) AND at > ?2) AS site").bind(vid, t - 86400, SITE_PER_DAY).first<{ mine: number; site: number }>();
     if (n && (n.mine >= PER_DAY || n.site >= SITE_PER_DAY)) return json({ error: "enough" }, 429);
     await db.batch([db.prepare("INSERT INTO comments (game, vid, kind, name, body, at) VALUES (?, ?, ?, ?, ?, ?)").bind(game, vid, kind, name, text, t), recount(db, game)]);
+    waitUntil(fresh(request, "/api/scores"));
     return json({ ok: true });
   });
 };
