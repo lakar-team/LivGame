@@ -37,7 +37,18 @@ export function startChat(online: (n: number | null) => void) {
     say.textContent = ""; if (to === "name") name.value = nick; whoName.textContent = nick || `Guest ${you.slice(0, 4)}`;
     foot.replaceChildren(say, to === "name" ? naming : write); if (focus) (to === "name" ? name : text).focus();
   }
-  box.append(head, rule, rows, foot); root.append(pill, box); document.body.append(root); turn("write", false);
+  // A closed chat shows the newest message in a bubble for a few seconds, each message once. Closing the bubble with × stops them for this visit; the button still counts.
+  const bubble = el("div", "lc-peek"), peekBody = button("lc-say", "", () => show(true)), peekX = button("lc-x", "×", () => { calm = true; peekOff(); pill.focus({ preventScroll: true }); });
+  let calm = false, peeked = 0, peekEnd = 0, away = 0; bubble.hidden = true; peekX.setAttribute("aria-label", "Stop showing new messages here"); bubble.append(peekBody, peekX);
+  function peekOff() { clearTimeout(peekEnd); bubble.hidden = true; peeked = 0; }
+  function peek() {
+    const m = unread().pop(); if (!m || calm || open || !on || document.hidden || m.id <= Number(keep("lg_peek")) || Date.now() / 1000 - m.at > 1800) return;
+    keep("lg_peek", String(m.id)); peeked = m.id; peekBody.replaceChildren(el("b", "", m.host ? "Livgame ✓" : m.name), el("span", "", m.text)); bubble.hidden = true; void bubble.offsetWidth; bubble.hidden = false;
+    clearTimeout(peekEnd); const end = () => { if (bubble.matches(":hover,:focus-within")) peekEnd = window.setTimeout(end, 2000); else peekOff(); }; peekEnd = window.setTimeout(end, 9000);
+  }
+  /** In another tab: "(2)" in front of the page's title. */
+  const title = () => { document.title = (away ? `(${away}) ` : "") + document.title.replace(/^\(\d+\) /, ""); };
+  box.append(head, rule, rows, foot); root.append(bubble, pill, box); document.body.append(root); turn("write", false);
 
   function row(m: Msg) {
     const e = el("div", m.who === you ? "lc-m lc-me" : "lc-m"), top = el("p", "lc-w"), b = el("b", "", m.host ? "Livgame ✓" : m.name); b.style.color = m.host ? "" : COLORS[parseInt(m.who.slice(0, 4), 16) % COLORS.length] ?? "";
@@ -52,9 +63,10 @@ export function startChat(online: (n: number | null) => void) {
     return e;
   }
   const seen = () => list.filter(m => !hidden.has(m.who) && !told.has(String(m.id)));
+  const unread = () => { const last = Number(keep("lg_chat")) || 0; return seen().filter(m => m.id > last && m.who !== you); };
   function draw(down = false) {
-    root.hidden = !on; const l = seen(), last = Number(keep("lg_chat")) || 0, fresh = l.filter(m => m.id > last && m.who !== you).length; count.textContent = `${here} online`;
-    pill.hidden = open; box.hidden = !open; pill.replaceChildren(el("span", "lc-dot"), `${here} online · Chat`); if (fresh) pill.append(el("span", "lc-n", fresh > 9 ? "9+" : String(fresh))); pill.setAttribute("aria-label", `Open chat, ${here} online${fresh ? `, ${fresh} new` : ""}`);
+    root.hidden = !on; const l = seen(), last = Number(keep("lg_chat")) || 0, fresh = unread().length; if (peeked && (open || !l.some(m => m.id === peeked))) peekOff(); count.textContent = `${here} online`;
+    pill.hidden = open; box.hidden = !open; pill.classList.toggle("lc-new", fresh > 0); pill.replaceChildren(el("span", "lc-dot"), fresh ? `${fresh > 9 ? "9+" : fresh} new message${fresh > 1 ? "s" : ""}` : `${here} online · Chat`); pill.setAttribute("aria-label", `Open chat, ${here} online${fresh ? `, ${fresh} new` : ""}`);
     if (!open) return; const low = down || !rows.childElementCount || rows.scrollHeight - rows.scrollTop - rows.clientHeight < 40;
     const held = rows.contains(document.activeElement) && document.activeElement !== rows, on1 = (document.activeElement as HTMLElement).dataset.of ?? String(tapped);
     rows.replaceChildren(...(l.length ? l.map(row) : [el("p", "lc-none", "No messages yet. Say hello! Messages disappear after a day.")])); if (held) (rows.querySelector<HTMLElement>(`[data-of="${on1}"]`) ?? rows).focus({ preventScroll: true }); if (low) rows.scrollTop = rows.scrollHeight;      // drawing again must not lose the keyboard's place
@@ -66,9 +78,9 @@ export function startChat(online: (n: number | null) => void) {
   const lift = () => { const v = window.visualViewport!; root.style.setProperty("--up", `${Math.max(0, innerHeight - v.height - v.offsetTop)}px`); root.style.setProperty("--tall", `${v.height}px`); }; window.visualViewport?.addEventListener("resize", lift); window.visualViewport?.addEventListener("scroll", lift);
 
   function got(d: In) {
-    if (d.t === "hello") { you = d.you!; on = d.on!; here = d.online!; list = d.list!; wait = 5000; whoName.textContent = nick || `Guest ${you.slice(0, 4)}`; draw(true); online(here); }
+    if (d.t === "hello") { you = d.you!; on = d.on!; here = d.online!; list = d.list!; wait = 5000; whoName.textContent = nick || `Guest ${you.slice(0, 4)}`; draw(true); peek(); online(here); }
     else if (d.t === "online") { here = d.n!; draw(); online(here); }
-    else if (d.t === "msg") { list = [...list.filter(m => m.id !== d.m!.id), d.m!].slice(-80); draw(d.m!.who === you); }
+    else if (d.t === "msg") { list = [...list.filter(m => m.id !== d.m!.id), d.m!].slice(-80); draw(d.m!.who === you); if (d.m!.who !== you && seen().includes(d.m!)) { if (document.hidden) { away++; title(); } peek(); } }
     else if (d.t === "gone") { list = list.filter(m => m.id !== d.id); draw(); }
     else if (d.t === "open") { on = d.on!; list = d.list ?? []; if (!on) open = false; draw(); }
     else if (d.t === "ok" && d.of === "say" && sent) { text.value = ""; sent = false; }
@@ -80,7 +92,7 @@ export function startChat(online: (n: number | null) => void) {
     w.onclose = () => { if (w !== ws) return; clearInterval(beat); online(null); if (!open) root.hidden = true; if (!document.hidden) setTimeout(connect, wait + Math.random() * 3000); wait = Math.min(wait * 2, 600000); };      // slower each time, so a full room is left in peace
     clearInterval(beat); beat = window.setInterval(() => { if (w.readyState === 1) w.send("ping"); if (open && !document.hidden && !tapped) draw(); }, 60000);
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && (!ws || ws.readyState > 1)) { wait = 5000; connect(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (away) { away = 0; title(); } peek(); } if (!document.hidden && (!ws || ws.readyState > 1)) { wait = 5000; connect(); } });
   addEventListener("pagehide", () => ws?.close()); addEventListener("pageshow", e => { if (e.persisted) connect(); });
   connect();
 }

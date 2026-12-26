@@ -225,7 +225,10 @@ dialog.talkbox::backdrop{background:rgba(0,0,0,.65)}
 .lc{position:fixed;right:16px;bottom:calc(16px + var(--up,0px));z-index:20;font-size:15px;line-height:1.4}
 .lc-pill{display:flex;align-items:center;gap:9px;padding:12px 18px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-weight:700;box-shadow:0 6px 22px #0004}
 .lc-dot{width:9px;height:9px;border-radius:50%;background:#2fc46b;flex:none}
-.lc-n{background:var(--sign);color:var(--ink);border-radius:99px;padding:0 7px;font-size:13px}
+.lc-pill{margin-left:auto;border:2px solid var(--ink);padding:10px 16px}.lc-new{background:var(--sign);color:var(--ink)}.lc-new .lc-dot{background:#0b7a3b}
+.lc-peek{display:flex;align-items:flex-start;width:min(300px,calc(100vw - 32px));margin-bottom:10px;background:#fff;border:2px solid var(--ink);border-radius:14px 14px 4px 14px;box-shadow:0 6px 22px #0004}.lc-peek[hidden]{display:none}
+.lc-say{flex:1;min-width:0;border:0;background:none;text-align:left;padding:10px 0 11px 14px;display:grid;gap:1px}.lc-say b{font-size:14px}.lc-say span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:no-preference){.lc-peek{animation:lc-up .25s ease-out}}@keyframes lc-up{from{opacity:0;transform:translateY(10px)}}
 .lc-box{display:flex;flex-direction:column;width:360px;height:min(560px,calc(var(--tall,100dvh) - 32px));border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 12px 44px #0005;border:1px solid var(--line)}
 .lc-h{display:flex;align-items:center;gap:10px;background:var(--sign);padding:8px 8px 8px 16px}
 .lc-h b{font-weight:800;font-size:17px}.lc-h small{margin-right:auto;font-size:14px}
