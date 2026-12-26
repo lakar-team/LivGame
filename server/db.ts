@@ -68,6 +68,15 @@ export async function using<T>(db: DB, f: () => Promise<T>): Promise<T> {
     return f();
   }
 }
+/** Answers many visitors with one read of the database: the answer is shared for as long as its cache-control says.
+    A copy is kept for a week, for when the database can't answer (the free plan stops for the day after 5 million rows read). */
+export async function shared({ request, waitUntil }: Ctx, path: string, make: () => Promise<Response>): Promise<Response> {
+  const cache = (caches as unknown as { default: Cache }).default, key = new URL(path, request.url).href, spare = new URL("/kept" + path, request.url).href, hit = await cache.match(key); if (hit) return hit;
+  const lasting = (r: Response, control: string) => { const c = new Response(r.body, r); c.headers.set("cache-control", control); return c; };
+  try {
+    const r = await make(); if (r.ok) waitUntil(Promise.all([cache.put(key, r.clone()), cache.put(spare, lasting(r.clone(), "public, max-age=604800"))])); return r;
+  } catch (e) { const old = await cache.match(spare); if (!old) throw e; return lasting(old, "public, max-age=30"); }
+}
 /** The owner's key, sent as a header. */
 export function isOwner(request: Request, env: Env) {
   const a = request.headers.get("x-stats-key") ?? "", b = env.STATS_KEY ?? ""; if (!b) return false;
