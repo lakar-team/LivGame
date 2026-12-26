@@ -239,4 +239,4 @@ if (list.length) { $("top3").textContent = `: ${from(3)}`; $("where").textConten
 }
 addEventListener("DOMContentLoaded", refreshLive);      // after hub.js, which draws the stars
 setInterval(() => { if (!document.hidden) refreshLive(); }, 180000);
-addEventListener("DOMContentLoaded", () => startChat(() => items, n => { near = n; drawNow(); }));
+addEventListener("DOMContentLoaded", () => startChat(n => { near = n; drawNow(); }));
