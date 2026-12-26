@@ -1,4 +1,5 @@
 [
+  {"id": "new", "slug": "new", "name": "New", "title": "New games"},
   {"id": "action", "slug": "action", "name": "Action", "title": "Action games"},
   {"id": "shooter", "slug": "shooters", "name": "Shooters", "title": "Shooters"},
   {"id": "horror", "slug": "horror", "name": "Horror", "title": "Horror games"},

@@ -103,11 +103,15 @@ const luck = (id: string) => { let h = Math.floor(Date.now() / 864e5) | 0; for (
 const popular = (g: Item) => { const s = scoreOf(g.id), untried = 20 / (20 + s.players); return Math.log(1 + (s.heat ?? 0)) + 1.2 * (rank(g.id) - 3.5) + untried * (1.5 * Math.log(1 + g.likes) / Math.log(10000) + 0.6 * luck(g.id)) + (g.at ? Math.max(0, 1 - (Date.now() / 1000 - g.at) / (7 * 86400)) : 0); };      // an added game gets a lift that fades over its first week
 const sorted = (key: (g: Item) => number) => { const k = new Map(items.map(g => [g, key(g)])); return [...items].sort((a, b) => k.get(b)! - k.get(a)!); };
 function order() {
-  grid.append(...sorted(sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
+  const newest = cat?.id === "new"; sortEl.options[0].textContent = newest ? "Newest" : "Popular";
+  grid.append(...sorted(newest && !sortEl.value ? g => g.at ?? 0 : sortEl.value === "top" ? g => rank(g.id) : sortEl.value === "plays" ? g => scoreOf(g.id).players : popular).map(g => cards.get(g.id)!));
 }
 
 /* ---------- addresses: / everything, /g/<slug>/ one game first, /c/<slug>/ one category, and ?q= a search ---------- */
 type Cat = typeof cats[number];
+/** "New" fills itself with the ten games added last; every other category is what a game says about itself. */
+const NEWEST = 10; let newest = new Set<Item>(), loaded = false;
+const within = (g: Item, c: Cat) => c.id === "new" ? newest.has(g) : g.cats.includes(c.id);
 let game: Item | undefined, cat: Cat | undefined, top: Item | undefined, slides: Item[] = [];      // top = the game whose page this is, which the list then leaves out
 function readAddress() {
   const [, kind, slug] = location.pathname.split("/"), p = new URLSearchParams(location.search), old = p.get("cat");
@@ -129,7 +133,7 @@ catsEl.innerHTML = [{ slug: "", name: "All" }, ...cats].map(c => `<a href="${c.s
 
 function drawHero() {
   hero.hidden = !!qEl.value.trim() && !cat; top = hero.hidden ? undefined : game; const was = slides.map(g => g.id).join(); slides = game || cat ? [] : sorted(popular).filter(g => g.big && g.slide !== false).slice(0, 5);
-  if (cat) { const n = items.filter(g => g.cats.includes(cat!.id)).length; hero.className = "hero title"; hero.innerHTML = `<h2>${esc(cat.title)}</h2><p class="acts"><span>${many(n, "game")}</span><button type="button" class="ghost" data-share="c/${cat.slug}/">${SHARE}Share this list</button></p>`; }
+  if (cat) { const n = items.filter(g => within(g, cat!)).length; hero.className = "hero title"; hero.innerHTML = `<h2>${esc(cat.title)}</h2><p class="acts"><span>${n || loaded ? many(n, "game") : "Loading"}</span><button type="button" class="ghost" data-share="c/${cat.slug}/">${SHARE}Share this list</button></p>`; }
   else if (game) { hero.className = "hero"; hero.innerHTML = large(game); drawScore(game.id); }
   else if (was !== slides.map(g => g.id).join()) {
     const icon = (d: string) => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -167,12 +171,13 @@ hero.addEventListener("touchstart", e => { swipe = e.touches.length === 1 ? e.to
 hero.addEventListener("touchend", e => { const a = swipe, b = e.changedTouches[0]; if (!a || !slides.length) return; const x = b.clientX - a.clientX; if (Math.abs(x) > 45 && Math.abs(x) > 1.5 * Math.abs(b.clientY - a.clientY)) { held = true; slide(at + (x < 0 ? 1 : -1)); } }, { passive: true });
 function filter() {
   const words = plain(qEl.value).split(/\s+/).filter(Boolean); let n = 0;
-  for (const g of items) { const ok = g !== top && (!cat || g.cats.includes(cat.id)) && words.every(w => text.get(g.id)!.includes(w)); cards.get(g.id)!.hidden = !ok; if (ok) n++; }
-  for (const a of catsEl.querySelectorAll("a")) { const c = cats.find(k => k.slug === a.dataset.view); a.hidden = !!c && c !== cat && !items.some(g => g.cats.includes(c.id));      // a category without games waits until it has one
+  for (const g of items) { const ok = g !== top && (!cat || within(g, cat)) && words.every(w => text.get(g.id)!.includes(w)); cards.get(g.id)!.hidden = !ok; if (ok) n++; }
+  for (const a of catsEl.querySelectorAll("a")) { const c = cats.find(k => k.slug === a.dataset.view); a.hidden = !!c && c !== cat && !items.some(g => within(g, c));      // a category without games waits until it has one
     if (a.dataset.view === (cat?.slug ?? "")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-  none.hidden = n > 0; none.textContent = n ? "" : "No games match. Try another word or category.";
+  none.hidden = n > 0; none.textContent = n ? "" : loaded ? "No games match. Try another word or category." : "Loading games…";
 }
-const show = () => { drawHero(); filter(); };
+let inNew = false;
+const show = () => { if ((cat?.id === "new") !== inNew) { inNew = !inNew; order(); } drawHero(); filter(); };
 
 /* ---------- clicks ---------- */
 let toastTimer = 0;
@@ -205,8 +210,9 @@ if (!later) writeAddress(false); show(); drawAll();
 fetch("/api/games").then(r => r.json()).then((list: Extra[]) => {
   const seen = [...slides, game].filter(Boolean).map(g => g!.id), again = list.some(e => e.edit && seen.includes(e.id));      // the big picture shows one that changed
   for (const e of list) { if (e.edit) { change(e); continue; } const g = extra(e); if (byId.has(g.id)) continue; items.push(g); byId.set(g.id, g); text.set(g.id, wordsOf(g)); grid.insertAdjacentHTML("beforeend", card(g)); cards.set(g.id, grid.lastElementChild as HTMLElement); drawScore(g.id); }
-  if (again) { slides = []; if (game) readAddress(); } if (later && !cat) readAddress(); if (list.length && (!touched || later || again)) { order(); show(); } else filter();
-}).catch(() => { /* our own list still works */ });
+  loaded = true; newest = new Set(items.filter(g => g.at).sort((a, b) => b.at! - a.at!).slice(0, NEWEST));
+  if (again) { slides = []; if (game) readAddress(); } if (later && !cat) readAddress(); if (list.length && (!touched || later || again || cat?.id === "new")) { order(); show(); } else filter();
+}).catch(() => { loaded = true; show(); /* our own list still works */ });
 catsEl.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 
 /* ---------- people here now, all visitors, and their countries. "–" until the database is connected ---------- */

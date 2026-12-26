@@ -3,7 +3,7 @@ import cats from "../src/lobby/cats.json";
 import { type DB } from "./db";
 
 export interface Added { id: number; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string; at: number; state: "new" | "live" | "off" }
-export const CATS = cats.map(c => c.id).filter(c => c !== "here");
+export const CATS = cats.map(c => c.id).filter(c => c !== "here" && c !== "new");      // the two nobody picks: made here, and the newest;
 /** /g/<number>-<name>/ is the address of an added game. */
 export const slugFor = (g: { id: number; name: string }) => `${g.id}-${g.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "game"}`;
 /** A new picture gets a new address, so nobody keeps seeing the old one. */
