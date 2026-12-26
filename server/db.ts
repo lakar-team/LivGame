@@ -6,7 +6,9 @@ import longshot from "../src/games/longshot/game.json";
 
 export interface Stmt { bind(...v: unknown[]): Stmt; run(): Promise<{ meta: { changes: number } }>; all<T>(): Promise<{ results: T[] }>; first<T>(): Promise<T | null> }
 export interface DB { prepare(q: string): Stmt; batch(s: Stmt[]): Promise<{ meta: { changes: number }; results?: unknown[] }[]> }
-export interface Env { DB?: DB; STATS_KEY?: string; ASSETS?: { fetch(r: Request): Promise<Response> } }
+/** The live chat room, a separate project in chat/. */
+export interface Rooms { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }
+export interface Env { DB?: DB; CHAT?: Rooms; STATS_KEY?: string; ASSETS?: { fetch(r: Request): Promise<Response> } }
 export interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void; params?: Record<string, string | string[]>; next?(): Promise<Response> }
 
 /** Games played on this site. A new one must be added here, or its visits are refused. */
