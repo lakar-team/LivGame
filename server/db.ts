@@ -24,12 +24,14 @@ export const isPage = (g: string) => g === "lobby" || isGame(g);
 export const isVid = (v: string) => /^[a-z0-9-]{16,64}$/.test(v);
 export const NAMES: Record<string, string> = Object.fromEntries([...[circus, demon, longshot].map(g => [g.slug, g.name]), ...found.map(f => [f.id, f.name]), ["lobby", "Main page"]]);
 
-export const BEAT = 180;                // a page says "still here" every 3 minutes (the same number is in public/hub.js)
+export const BEAT = 300;                // a page says "still here" every 5 minutes (the same number is in public/hub.js)
 export const LIVE = BEAT + 30;      // and counts as "here now" for this long after
 export const TRIP = 1800;             // coming back after half an hour away is a new visit
 export const now = () => Math.floor(Date.now() / 1000);
 export const today = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
-export const json = (o: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": cache } });
+export const json = (o: unknown, status = 200, cache = "no-store") => text(JSON.stringify(o), status, cache);
+/** The same for an answer that is already written out. */
+export const text = (s: string, status = 200, cache = "no-store") => new Response(s, { status, headers: { "content-type": "application/json", "cache-control": cache } });
 
 /** Networks of cloud companies: link checkers, search engines, scripts and AI agents, not people at home or on a phone.
     Leave out Cloudflare, Akamai and Fastly: iPhones with Private Relay and some VPNs come through them. */
@@ -60,6 +62,7 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS faults (vid TEXT NOT NULL, game TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (vid, game)) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS idx_faults_game ON faults (game)",
   "CREATE TABLE IF NOT EXISTS edits (game TEXT PRIMARY KEY, name TEXT, about TEXT, story TEXT, maker TEXT, link TEXT, cats TEXT, off INTEGER NOT NULL DEFAULT 0, pic TEXT, pic_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS kept (k TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID",
 ];
 /** Columns added after a table already existed on the live site. They are also in TABLES, for a new database. */
 const COLUMNS = ["ALTER TABLE added ADD COLUMN role TEXT NOT NULL DEFAULT 'maker'", "ALTER TABLE pics ADD COLUMN at INTEGER NOT NULL DEFAULT 0", "ALTER TABLE games ADD COLUMN trouble TEXT NOT NULL DEFAULT ''"];
@@ -81,8 +84,14 @@ export async function shared({ request, waitUntil }: Ctx, path: string, make: ()
     const r = await make(); if (r.ok) waitUntil(Promise.all([cache.put(key, r.clone()), cache.put(spare, lasting(r.clone(), "public, max-age=604800"))])); return r;
   } catch (e) { const old = await cache.match(spare); if (!old) throw e; return lasting(old, "public, max-age=30"); }
 }
-/** Forget a shared answer after a change, so whoever made it sees it. Only in this part of the world; elsewhere it runs out by itself. */
-export const fresh = (request: Request, path: string) => (caches as unknown as { default: Cache }).default.delete(new URL(path, request.url).href);
+/** An answer worked out once and stored as one row, because every part of the world has its own cache and would otherwise read all the games again. */
+export async function kept(db: DB, k: string, secs: number, make: () => Promise<unknown>): Promise<string> {
+  const old = await db.prepare("SELECT body, at FROM kept WHERE k = ?").bind(k).first<{ body: string; at: number }>(); if (old && now() - old.at < secs) return old.body;
+  const at = now(), body = JSON.stringify(await make()); await db.prepare("INSERT INTO kept (k, body, at) VALUES (?1, ?2, ?3) ON CONFLICT (k) DO UPDATE SET body = ?2, at = ?3").bind(k, body, at).run().catch(() => {});      // no writes left today, or too long for one row: still a good answer
+  return body;
+}
+/** Forget an answer after a change, so whoever made it sees it. Other parts of the world follow within five minutes. */
+export const fresh = async (request: Request, path: string, db: DB) => { await using(db, () => db.prepare("DELETE FROM kept WHERE k = ?").bind(path).run()); return (caches as unknown as { default: Cache }).default.delete(new URL(path, request.url).href); };
 /** How long shared answers last: the edge keeps them for five minutes, a browser half a minute. */
 export const SLOW = "public, max-age=30, s-maxage=300";
 /** The owner's key, sent as a header. */

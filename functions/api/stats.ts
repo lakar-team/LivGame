@@ -1,13 +1,13 @@
 // GET /api/stats: what the main page shows. { live, visitors, games }, or { live: null } while no database is connected.
-// Who is here now is read once a minute, everything else once in five minutes, and shared by everyone, so a busy day doesn't use up the database's free reads.
-import { LIVE, SLOW, heatNow, json, now, shared, using, type Ctx, type DB } from "../../server/db";
+// Read once in five minutes and shared by everyone, so a busy day doesn't use up the database's free reads.
+import { LIVE, SLOW, heatNow, json, kept, now, shared, text, using, type Ctx, type DB } from "../../server/db";
 
 export const onRequestGet = async (c: Ctx) => {
   const db = c.env.DB; if (!db) return json({ live: null });
   try {
     const [live, scores] = await Promise.all([
-      shared(c, "/api/here", async () => json(await using(db, () => here(db)), 200, "public, max-age=60")).then(r => r.json()),
-      shared(c, "/api/scores", async () => json(await using(db, () => totals(db)), 200, SLOW)).then(r => r.json()),
+      shared(c, "/api/here", async () => text(await using(db, () => kept(db, "/api/here", 290, () => here(db))), 200, SLOW)).then(r => r.json()),
+      shared(c, "/api/scores", async () => text(await using(db, () => kept(db, "/api/scores", 290, () => totals(db))), 200, SLOW)).then(r => r.json()),
     ]);
     return json({ live, ...(scores as object) });
   } catch { return json({ live: null }); }

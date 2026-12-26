@@ -23,7 +23,7 @@ export const onRequestGet = async ({ request, env }: Ctx) => {
 export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
   const db = env.DB; if (!db) return json({ error: "off" }, 503); if (!isOwner(request, env)) return json({ error: "wrong-key" }, 401);
   const b = await read(request, PIC + 8000); if (!b) return json({ error: "bad" }, 400);
-  if (isGame(String(b.fixed))) return using(db, async () => { await db.batch([db.prepare("DELETE FROM faults WHERE game = ?").bind(String(b.fixed)), retrouble(db, String(b.fixed))]); waitUntil(fresh(request, "/api/scores")); return json({ ok: true }); });
+  if (isGame(String(b.fixed))) return using(db, async () => { await db.batch([db.prepare("DELETE FROM faults WHERE game = ?").bind(String(b.fixed)), retrouble(db, String(b.fixed))]); waitUntil(fresh(request, "/api/scores", db)); return json({ ok: true }); });
   const id = Number(b.game ?? b.message), own = typeof b.game === "string" ? our(b.game) : undefined; if (!own && !Number.isInteger(id)) return json({ error: "bad" }, 400);
   return using(db, async () => {
     if (b.message !== undefined) await db.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
@@ -39,12 +39,12 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
         const diff = (v: string | null, was: string) => v === null || v === was ? null : v, away = !own.here;
         await db.prepare("INSERT INTO edits (game, name, about, story, maker, link, cats, off, pic, pic_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT (game) DO UPDATE SET name = ?2, about = ?3, story = ?4, maker = ?5, link = ?6, cats = ?7, off = ?8, pic = COALESCE(?9, pic), pic_at = COALESCE(?10, pic_at)")
           .bind(own.id, diff(name, own.name), diff(about, own.about), diff(story, ""), away ? diff(maker, own.maker) : null, away ? diff(link, own.link) : null, kinds === null ? null : diff(CATS.concat("here").filter(c => kinds.split(",").includes(c) || (c === "here" && own.here)).join(","), CATS.concat("here").filter(c => own.cats.split(",").includes(c)).join(",")), b.state === "off" ? 1 : 0, pic, pic ? now() : null).run();
-        waitUntil(fresh(request, "/api/games")); return json({ ok: true });
+        waitUntil(fresh(request, "/api/games", db)); return json({ ok: true });
       }
       const jobs = [db.prepare("UPDATE added SET state = ?, name = ?, about = ?, story = ?, maker = COALESCE(?, maker), link = COALESCE(?, link), cats = COALESCE(?, cats) WHERE id = ?").bind(String(b.state), name, about, story, maker, link, kinds, id)];
       if (pic) jobs.push(db.prepare("INSERT INTO pics (id, data, at) SELECT id, ?2, ?3 FROM added WHERE id = ?1 ON CONFLICT (id) DO UPDATE SET data = excluded.data, at = excluded.at").bind(id, pic, now()));
       await db.batch(jobs);
     }
-    waitUntil(fresh(request, "/api/games")); return json({ ok: true });
+    waitUntil(fresh(request, "/api/games", db)); return json({ ok: true });
   });
 };

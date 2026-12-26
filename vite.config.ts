@@ -5,7 +5,10 @@ import { createHash } from "node:crypto";
 // @ts-expect-error the project has no Node types
 import { existsSync, readFileSync } from "node:fs";
 import { ORIGIN, shares } from "./src/lobby/pages";
+import { fileOf } from "./src/lobby/picfile";
 import { setMeta } from "./server/meta";
+// @ts-expect-error the project has no Node types
+const env: Record<string, string | undefined> = process.env;
 
 
 // https://vitejs.dev/config/
@@ -21,6 +24,22 @@ export default defineConfig({
           if (r.url) r.url = r.url.replace(/^\/[gc]\/[^/.]+\/?(\?.*)?$/, "/$1").replace(/^(\/[a-z0-9-]+\/)(\?.*)?$/, "$1index.html$2");
           next();
         });
+      },
+    },
+    {
+      // The live site's build saves the pictures of added games as files (see src/lobby/kept.ts). KEEP_PICTURES=1 does it elsewhere, to try it. What can't be fetched is left to the database.
+      name: "saved-pictures",
+      resolveId: id => id === "virtual:pics" ? "\0pics" : undefined,
+      async load(id) {
+        if (id !== "\0pics") return; const got: string[] = []; if (env.CF_PAGES_BRANCH !== "main" && !env.KEEP_PICTURES) return "export default []";
+        const get = (path: string) => fetch(ORIGIN + path, { signal: AbortSignal.timeout(15000) }).then(r => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r; });
+        try {
+          const todo = (await (await get("/api/games")).json() as { pic: string; off?: boolean }[]).filter(g => !g.off && fileOf(g.pic)).map(g => g.pic).slice(-10000);      // a free site holds 20,000 files
+          await Promise.all(Array.from({ length: 8 }, async () => {
+            for (let src; (src = todo.pop());) try { const r = await get(src); if (r.headers.get("content-type") !== "image/jpeg") continue; this.emitFile({ type: "asset", fileName: fileOf(src), source: new Uint8Array(await r.arrayBuffer()) }); got.push(src); } catch (e) { this.warn(`picture not saved: ${e}`); }
+          }));
+        } catch (e) { this.warn(`no pictures saved: ${e}`); }
+        this.info(`${got.length} pictures saved as files`); return `export default ${JSON.stringify(got.sort())}`;
       },
     },
     {

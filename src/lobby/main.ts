@@ -3,6 +3,7 @@
 import { openTalk } from "./comments";
 import { openReport } from "./report";
 import { startChat } from "./chat";
+import { kept } from "./kept";
 import found from "./found.json";
 import cats from "./cats.json";
 import { ORIGIN, slugOf } from "./pages";
@@ -32,13 +33,13 @@ const items: Item[] = [
 const byId = new Map(items.map(g => [g.id, g]));
 /** Games people added through /add/, from the database once the owner has let them in. */
 interface Extra { id: string; slug: string; url: string; name: string; about: string; story: string; maker: string; link: string; cats: string[]; at: number; pic: string; edit?: boolean; by?: boolean; off?: boolean }
-const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: e.pic || undefined, big: e.pic || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
+const extra = (e: Extra): Item => ({ id: e.id, slug: e.slug, name: e.name, href: e.url, away: true, img: kept(e.pic) || undefined, big: kept(e.pic) || undefined, description: e.about, tags: [], by: `By ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener nofollow">${esc(e.maker)}</a>` : esc(e.maker)}`, host: new URL(e.url).hostname.replace(/^www\./, ""), soon: false, cats: e.cats, likes: 0, words: e.maker, at: e.at, story: e.story });
 
 /** The owner changed one of our own games on /stats/: show it that way, or leave it out. */
 function change(e: Extra) {
   const g = byId.get(e.id); if (!g) return; const old = cards.get(e.id)!;
   if (e.off) { items.splice(items.indexOf(g), 1); byId.delete(e.id); text.delete(e.id); cards.delete(e.id); old.remove(); return; }
-  const { by } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (e.by) g.by = by; if (e.pic) g.img = g.big = e.pic;
+  const { by } = extra(e); Object.assign(g, { name: e.name, description: e.about, story: e.story, cats: e.cats }); if (e.by) g.by = by; if (e.pic) g.img = g.big = kept(e.pic);
   old.insertAdjacentHTML("afterend", card(g)); cards.set(e.id, old.nextElementSibling as HTMLElement); old.remove(); text.set(e.id, wordsOf(g)); drawScore(e.id);
 }
 
@@ -239,5 +240,5 @@ if (list.length) { $("top3").textContent = `: ${from(3)}`; $("where").textConten
   } catch { /* offline or no backend: leave the dashes */ }
 }
 addEventListener("DOMContentLoaded", refreshLive);      // after hub.js, which draws the stars
-setInterval(() => { if (!document.hidden) refreshLive(); }, 180000);
+setInterval(() => { if (!document.hidden) refreshLive(); }, 600000);
 addEventListener("DOMContentLoaded", startChat);

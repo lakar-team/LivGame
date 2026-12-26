@@ -39,7 +39,7 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
     const n = await db.prepare("SELECT (SELECT COUNT(*) FROM comments WHERE vid = ?1 AND at > ?2) AS mine, (SELECT COUNT(*) FROM comments WHERE id > (SELECT COALESCE(MAX(id), 0) - ?3 FROM comments) AND at > ?2) AS site").bind(vid, t - 86400, SITE_PER_DAY).first<{ mine: number; site: number }>();
     if (n && (n.mine >= PER_DAY || n.site >= SITE_PER_DAY)) return json({ error: "enough" }, 429);
     await db.batch([db.prepare("INSERT INTO comments (game, vid, kind, name, body, at) VALUES (?, ?, ?, ?, ?, ?)").bind(game, vid, kind, name, text, t), recount(db, game)]);
-    waitUntil(fresh(request, "/api/scores"));
+    waitUntil(fresh(request, "/api/scores", db));
     return json({ ok: true });
   });
 };

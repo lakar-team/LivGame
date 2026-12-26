@@ -14,6 +14,6 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
         : db.prepare("DELETE FROM ratings WHERE game = ? AND vid = ?").bind(game, vid),
       db.prepare("UPDATE games SET stars = (SELECT COALESCE(SUM(stars), 0) FROM ratings WHERE game = ?1), votes = (SELECT COUNT(*) FROM ratings WHERE game = ?1) WHERE game = ?1").bind(game),
     ]);
-    waitUntil(fresh(request, "/api/scores")); return json(await db.prepare("SELECT stars, votes FROM games WHERE game = ?").bind(game).first());
+    waitUntil(fresh(request, "/api/scores", db)); return json(await db.prepare("SELECT stars, votes FROM games WHERE game = ?").bind(game).first());
   });
 };
