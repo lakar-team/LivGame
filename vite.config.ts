@@ -1,7 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error the project has no Node types
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+// @ts-expect-error the project has no Node types
+import { existsSync, readFileSync } from "node:fs";
 import { ORIGIN, shares } from "./src/lobby/pages";
 import { setMeta } from "./server/meta";
 
@@ -29,7 +31,7 @@ export default defineConfig({
         const main = bundle["index.html"]; if (main?.type !== "asset") this.error("index.html was not built");
         for (const s of shares) {
           const image = existsSync(`public/${s.image}`) ? s.image : (this.warn(`no public/${s.image}: run tools/share-pictures.cjs`), "og/arcade.jpg");
-          const html = setMeta(String(main.source), { title: s.title, text: s.text, url: `${ORIGIN}/${s.path}`, image: `${ORIGIN}/${image}` });
+          const html = setMeta(String(main.source), { title: s.title, text: s.text, url: `${ORIGIN}/${s.path}`, image: `${ORIGIN}/${image}?v=${createHash("sha256").update(readFileSync(`public/${image}`)).digest("hex").slice(0, 8)}` });      // a changed picture gets a new address, so apps don't keep showing the old one
           this.emitFile({ type: "asset", fileName: `${s.path}index.html`, source: html });
         }
       },
