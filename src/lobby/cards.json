@@ -1,0 +1,17 @@
+{
+  "new": { "show": ["u-68", "u-61", "u-65", "u-62", "u-63", "u-59"], "text": "The ten games added last. Something new shows up all the time." },
+  "action": { "show": ["thread-ripper", "u-43", "u-41", "nemrut", "x-space-force-z", "dark-veil"], "text": "Thread Ripper, Tarung!, Float Fury and more. Pick one and play." },
+  "shooters": { "show": ["inkwave", "dark-veil", "longshot"], "text": "Inkwave, Dark Veil and Longshot. Pick one and play." },
+  "horror": { "show": ["bila-malam-menjelma", "u-20", "u-48"], "text": "Bila Malam Menjelma, Seram, Bas Terakhir and more. Play them with the lights on." },
+  "racing": { "show": ["skywake-festival-run", "u-53", "turbo-tails", "u-32", "viper-11", "berkelana"], "text": "Skywake, Dango!, Turbo Tails and more. Pick one and play." },
+  "sport": { "show": ["bicycle-kicks", "u-3", "x-downhill-skating", "u-34", "u-52", "u-8"], "text": "Bicycle Kicks, Sukan Kampung, Downhill Skating and more. Pick one and play." },
+  "build": { "show": ["mycitysim", "u-21", "garage-town", "u-22", "u-62", "u-61"], "text": "MYCitySim, Simulasi Kebun, Garage Town and more. Pick one and play." },
+  "explore": { "show": ["small-magic", "u-46", "messenger", "u-44", "berkelana", "u-50"], "text": "Small Magic, Messenger, Berkelana and more. Pick one and wander." },
+  "quick": { "show": ["bicycle-kicks", "u-57", "hot-keys", "u-28", "action-chess", "u-29"], "text": "Bicycle Kicks, Hot Keys, Balas Laju and more. Ready in seconds." },
+  "friends": { "show": ["u-3", "turbo-tails", "u-59", "geng-pekan", "u-2", "u-51"], "text": "Sukan Kampung, Turbo Tails, Broomhawks and more. Send the link and play together." },
+  "malaysia": { "show": ["berkelana", "mycitysim", "geng-pekan", "bila-malam-menjelma", "garage-town", "kampung-kita"], "text": "Berkelana, MYCitySim, Geng Pekan and more. Pick one and play." },
+  "indonesia": { "show": ["u-46", "u-2", "u-42", "u-22", "u-68", "u-65"], "text": "MDPL, Boss Kos Simulator, Play Pamulang and more. Pick one and play." },
+  "japan": { "show": ["u-57", "u-56", "u-54", "u-55", "u-35", "u-38"], "text": "モグラたたき30秒, パンだんだん。, ちょこっとレース and more. Pick one and play." },
+  "other": { "show": ["u-49", "u-64", "u-66"], "text": "Unveil the Forgotten, SnipBlocks, Shukuma and more. Pick one and play." },
+  "made-here": { "show": ["circus", "demon-hunter", "longshot"], "text": "Games made by Livgame. Pick one and play." }
+}

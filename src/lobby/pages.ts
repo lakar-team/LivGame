@@ -2,6 +2,7 @@
 // Used when building (vite.config.ts) and by tools/share-pictures.cjs, so keep browser code out of here.
 import found from "./found.json";
 import cats from "./cats.json";
+import cards from "./cards.json";
 import circus from "../games/livgame/game.json";
 import demon from "../games/demon-hunter/game.json";
 import longshot from "../games/longshot/game.json";
@@ -15,8 +16,5 @@ const games = [...[circus, demon, longshot].map(g => ({ id: g.slug, name: g.name
 
 export const shares: Share[] = [
   ...games.map(g => ({ path: `g/${slugOf(g.id)}/`, title: `Play ${g.name}`, text: `${g.description} Plays in your browser.`, image: `og/${slugOf(g.id)}.jpg` })),
-  ...cats.map(c => {
-    const names = games.filter(g => g.cats.includes(c.id)).map(g => g.name), some = names.slice(-3);
-    return { path: `c/${c.slug}/`, title: `${c.title} you can play in your browser`, text: some.length ? `${some.join(", ")}${names.length > 3 ? " and more" : ""}. Pick one and play.` : "Free games that play in your browser.", image: `og/c-${c.slug}.jpg` };
-  }),
+  ...cats.map(c => ({ path: `c/${c.slug}/`, title: `${c.title} you can play in your browser`, text: cards[c.slug as keyof typeof cards].text, image: `og/c-${c.slug}.jpg` })),
 ];
