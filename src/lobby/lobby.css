@@ -154,6 +154,8 @@ main{padding:22px var(--side) 40px}
 .chat{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;min-height:30px;margin-right:-8px;padding:0 10px;border:0;border-radius:8px;background:none;font-size:14px;color:var(--dim)}
 .chat:hover{background:#f1f2f5;color:var(--fg)}
 .hero .nums{justify-content:start;gap:10px;color:inherit}.hero .chat{margin:0;color:inherit}.hero .chat:hover{background:#17181c1a}
+.nums>span{margin-right:auto}.card .flag{margin-left:8px;padding:0 8px}.card .flag span{display:none}.hero .nums>span{margin:0}
+.trouble{margin:4px 0 0;font-size:14px;font-weight:600;color:#a33a00}.hero .trouble{color:inherit}
 .share{margin-left:auto;display:grid;place-items:center;width:36px;height:36px;margin-right:-8px;border:0;border-radius:8px;background:none;color:var(--dim)}
 .share:hover{background:#f1f2f5;color:var(--fg)}
 .mine{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:14px}
@@ -215,5 +217,6 @@ dialog.talkbox::backdrop{background:rgba(0,0,0,.65)}
 .talkbox .last{display:flex;gap:8px}
 .talkbox .send{flex:none;padding:9px 18px;border:0;border-radius:9px;background:var(--fg);color:#fff;font-weight:600;cursor:pointer}
 .talkbox .send:disabled{opacity:.5}
+.faults{display:grid;gap:8px;padding:4px 18px 16px}.faults button{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:left;font-weight:600;cursor:pointer}.faults button:hover{border-color:var(--fg)}.faults+.say:not(:empty){padding:0 18px 16px}
 .talkbox .say{margin:0;font-size:14px;color:var(--dim)}
 .talkbox .say:empty{display:none}

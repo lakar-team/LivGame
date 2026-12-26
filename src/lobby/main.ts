@@ -1,6 +1,7 @@
 // The main page: a sign with one big game, then every game. Add one of our own by creating src/games/<slug>/game.json + cover
 // (see README "Site layout"), or someone else's in found.json. Order, search, categories, ratings and sharing all happen here.
 import { openTalk } from "./comments";
+import { openReport } from "./report";
 import found from "./found.json";
 import cats from "./cats.json";
 import { ORIGIN, slugOf } from "./pages";
@@ -9,7 +10,7 @@ interface Game { name: string; slug: string; path: string; description: string; 
 // Games by other people: links only. `shared` means `by` posted it but may not be the maker; `maker` names them when known; `off` hides an entry.
 interface Found { id: string; name: string; play: string; description: string; by: string; shared?: boolean; maker?: string; off?: boolean; slide?: boolean; post: string; tags: string[]; cats: string[]; likes: number }
 interface Item { id: string; slug: string; name: string; href: string; away: boolean; img?: string; big?: string; description: string; tags: string[]; by: string; host: string; soon: boolean; cats: string[]; likes: number; words: string; at?: number; story?: string; slide?: boolean }
-interface Score { players: number; stars: number; votes: number; comments?: number; heat?: number }
+interface Score { players: number; stars: number; votes: number; comments?: number; heat?: number; trouble?: string }
 type StarsDone = (r: { stars?: number; votes?: number; error?: string }, give: number) => void;
 declare global { interface Window { LG?: { vid: string; post(url: string, body: unknown): Promise<Response>; opened(id: string): Promise<unknown>; played(): string[]; stars(box: HTMLElement, id: string, name: string, done: StarsDone): void } } }
 
@@ -47,7 +48,8 @@ const need = (g: Item) => g.tags.filter(t => /sign-in|^In |only|Webcam|Demo|Keyb
 /** Stars that are always there, with the players and a small comments button beside them. Both open the box with the rating and comments. */
 const talkButton = (g: Item) => `<button type="button" class="talk" data-talk="${esc(g.id)}" data-of="rating" hidden></button>`;
 const BUBBLE = `<svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3.5 4.5h13v9H9l-3.5 3v-3h-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
-const numbers = (g: Item) => `<div class="nums"><span data-players="${esc(g.id)}"></span><button type="button" class="chat" data-talk="${esc(g.id)}" data-of="comments" hidden></button></div>`;
+const FLAG = `<svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M5 17.5V3m0 .8h10.5L13 7.5l2.5 3.7H5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const numbers = (g: Item) => `<div class="nums"><span data-players="${esc(g.id)}"></span><button type="button" class="chat" data-talk="${esc(g.id)}" data-of="comments" hidden></button><button type="button" class="chat flag" data-fault="${esc(g.id)}" title="Report a problem" aria-label="Report a problem: ${esc(g.name)}" hidden>${FLAG}<span>Report a problem</span></button></div><p class="trouble" data-trouble="${esc(g.id)}" hidden>Players report a problem</p>`;
 const SHARE = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 10.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const card = (g: Item) => `
@@ -76,6 +78,8 @@ function drawScore(id: string) {
     if (b.dataset.of === "comments") { b.innerHTML = BUBBLE + (n || ""); b.title = "Comments"; b.setAttribute("aria-label", `${n ? many(n, "comment") : "Write a comment"}: ${name}`); }
     else { b.innerHTML = `<span class="five" style="--full:${mean * 20}%" aria-hidden="true">★★★★★</span><span>${s.votes ? `${mean.toFixed(1)} (${s.votes.toLocaleString("en")})` : "Rate"}</span>`; b.setAttribute("aria-label", `${s.votes ? `Rated ${mean.toFixed(1)} out of 5 by ${many(s.votes, "player")}` : "No ratings yet, rate it"}: ${name}`); }
   }
+  for (const e of document.querySelectorAll<HTMLElement>(`[data-fault="${id}"]`)) e.hidden = !live;
+  for (const e of document.querySelectorAll<HTMLElement>(`[data-trouble="${id}"]`)) e.hidden = !s.trouble;
   for (const e of document.querySelectorAll<HTMLElement>(`[data-players="${id}"]`)) e.textContent = live && s.players ? many(s.players, "player") : "";
   // Someone who has opened the game gets its stars right on the card, and can change them there later.
   const box = cards.get(id)!.querySelector<HTMLElement>(".mine")!;
@@ -186,6 +190,7 @@ document.addEventListener("click", e => {
   const t = e.target as HTMLElement; opened(e);
   const s = t.closest<HTMLElement>("[data-share]"), k = t.closest<HTMLElement>("[data-talk]"), v = t.closest<HTMLElement>("[data-view]");
   if (s) share(s.dataset.share!);
+  const f = t.closest<HTMLElement>("[data-fault]"); if (f) openReport(f.dataset.fault!, byId.get(f.dataset.fault!)!.name);
   if (k) { const g = byId.get(k.dataset.talk!)!; openTalk(g.id, g.name, (box, say) => mountStars(box, g.id, say), n => { scores = { ...scores, [g.id]: { ...scoreOf(g.id), comments: n } }; drawScore(g.id); }); }
   if (v && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cat = cats.find(c => c.slug === v.dataset.view); game = undefined; qEl.value = ""; writeAddress(true); show(); }
 });
